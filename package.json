@@ -1,0 +1,45 @@
+{
+  "name": "codeguard",
+  "version": "0.1.0",
+  "description": "Extract a live architecture map and check JavaScript and TypeScript projects for drift across coding sessions.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddhantrparmar007-cmyk/CodeGuard.git"
+  },
+  "type": "module",
+  "bin": {
+    "codeguard": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": "^22.20.0 || ^24.8.0 || >=26.0.0"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --testTimeout=20000",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "codeguard": "node dist/cli.js",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm codeguard check --require-config"
+  },
+  "dependencies": {
+    "typescript": "6.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript-eslint": "8.79.0",
+    "vitest": "5.1.2"
+  }
+}

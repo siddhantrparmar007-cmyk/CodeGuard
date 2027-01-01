@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "architecture": {
+    "layers": [
+      {
+        "name": "domain",
+        "patterns": ["src/domain/**"],
+        "forbidImportsFrom": ["ui"]
+      },
+      {
+        "name": "ui",
+        "patterns": ["src/ui/**"]
+      }
+    ]
+  },
+  "checks": {
+    "documentation": false
+  }
+}

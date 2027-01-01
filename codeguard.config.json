@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "include": ["src/**", "tests/**"],
+  "checks": { "unusedExports": true },
+  "architecture": {
+    "layers": [
+      { "name": "production", "patterns": ["src/**"], "forbidImportsFrom": ["tests"] },
+      { "name": "tests", "patterns": ["tests/**"] },
+      {
+        "name": "cli",
+        "patterns": ["src/cli.ts", "src/cli/**"]
+      },
+      {
+        "name": "core",
+        "patterns": ["src/core/**"],
+        "forbidImportsFrom": [
+          "cli",
+          "config",
+          "analyzers",
+          "git",
+          "integrations",
+          "project",
+          "reporting"
+        ]
+      },
+      {
+        "name": "config",
+        "patterns": ["src/config/**"],
+        "forbidImportsFrom": ["cli", "analyzers", "git", "integrations", "project", "reporting"]
+      },
+      {
+        "name": "analyzers",
+        "patterns": ["src/analyzers/**"],
+        "forbidImportsFrom": ["cli", "git", "integrations", "project", "reporting"]
+      },
+      {
+        "name": "git",
+        "patterns": ["src/git/**"],
+        "forbidImportsFrom": ["cli", "config", "analyzers", "integrations", "project", "reporting"]
+      },
+      {
+        "name": "integrations",
+        "patterns": ["src/integrations/**"],
+        "forbidImportsFrom": ["cli", "analyzers", "git", "project", "reporting"]
+      },
+      {
+        "name": "project",
+        "patterns": ["src/project/**"],
+        "forbidImportsFrom": ["cli", "analyzers", "git", "integrations", "reporting"]
+      },
+      {
+        "name": "reporting",
+        "patterns": ["src/reporting/**"],
+        "forbidImportsFrom": ["cli", "analyzers", "git", "integrations", "project"]
+      }
+    ]
+  },
+  "report": {
+    "failOn": "warning"
+  }
+}
