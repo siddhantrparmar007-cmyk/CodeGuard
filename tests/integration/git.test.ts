@@ -40,7 +40,7 @@ function put(path: string, text: string | Buffer) {
 }
 
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'codeguard review-')))
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), 'codeguard review-')))
   git('init', '-b', 'main')
   git('config', 'core.autocrlf', 'false')
 })

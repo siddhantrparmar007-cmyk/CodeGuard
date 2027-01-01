@@ -9,8 +9,10 @@ export function repositoryRoot(cwd: string): string {
   const output = git(resolve(cwd), ['rev-parse', '--show-toplevel'])
   const root = new TextDecoder('utf-8', { fatal: true }).decode(output).replace(/\n$/, '')
   if (!root) throw new Error('Run CodeGuard inside a Git working tree.')
-  const canonicalRoot = realpathSync(root)
-  const nested = relative(canonicalRoot, realpathSync(cwd))
+  // Windows can expose the same directory through a short (8.3) TEMP path
+  // and a long Git worktree path. Resolve both through the OS before comparison.
+  const canonicalRoot = realpathSync.native(root)
+  const nested = relative(canonicalRoot, realpathSync.native(cwd))
   if (isAbsolute(nested) || nested === '..' || nested.startsWith('..' + sep))
     throw new Error('Git worktree does not contain the current directory.')
   return canonicalRoot
