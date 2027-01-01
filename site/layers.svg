@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 530" fill="none">
+  <title>Three layers of the checkout project</title>
+  <desc>The checkout screen calls the orders service, which owns pricing. Database access stays out of the screen.</desc>
+  <defs>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <path d="M1 1h.1" stroke="#64646a" stroke-width="1.7" stroke-linecap="round"/>
+    </pattern>
+    <pattern id="hatch" width="5" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 0v8" stroke="#ff883e" stroke-width="2"/>
+    </pattern>
+    <pattern id="mesh" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M26 0H0v26" stroke="#424246" stroke-width="1.4"/>
+    </pattern>
+    <g id="plate" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M117 120v18l208 104 208-104v-18" fill="#26262c" stroke="#77777d"/>
+      <path d="M325 224v18l208-104v-18" fill="#141418" stroke="#77777d"/>
+      <path d="M117 120 325 16l208 104-208 104Z" fill="#1b1b20" stroke="#bfbfbf"/>
+      <path d="M137 140l.1.05m7.9 3.95.1.05m7.9 3.95.1.05" stroke="#ff883e" stroke-linecap="round" stroke-width="3"/>
+    </g>
+    <g id="port" stroke="#ff883e" stroke-width="1.8">
+      <ellipse rx="13" ry="6.5" fill="#19191d"/>
+      <ellipse rx="6" ry="3" fill="#ff883e"/>
+    </g>
+    <path id="cross" d="M-6 0H6M0-6V6" stroke="#77777d" stroke-width="1.5"/>
+  </defs>
+
+  <g stroke="#45454d" stroke-width="1" stroke-dasharray="4 6">
+    <path d="M44 83 605 364M44 364 605 83M44 211l561 281M44 492l561-281"/>
+    <path d="M117 120v274M533 120v274M325 16v500"/>
+  </g>
+  <use href="#cross" x="67" y="94.5"/>
+  <use href="#cross" x="581" y="95"/>
+  <use href="#cross" x="67" y="480.5"/>
+  <use href="#cross" x="581" y="480"/>
+
+  <g transform="translate(0 256)">
+    <use href="#plate"/>
+    <g transform="matrix(1 .5 -1 .5 325 16)">
+      <rect x="1" y="1" width="206" height="206" fill="url(#mesh)"/>
+      <rect x="13" y="13" width="182" height="182" stroke="#84848c" stroke-width="1.5"/>
+      <path d="M26 117h65l39 39h51M26 104h78l39 39h39M26 130h52l39 39h65M26 91h91l39 39h26" stroke="#86868c" stroke-width="2"/>
+      <path d="M26 143h39l39 39h52" stroke="#ff883e" stroke-width="3"/>
+      <g fill="#e7e7e9">
+        <circle cx="182" cy="130" r="3"/><circle cx="182" cy="143" r="3"/>
+        <circle cx="182" cy="156" r="3"/><circle cx="182" cy="169" r="3"/>
+      </g>
+    </g>
+    <path d="M247 165l39 19.5 26-13" stroke="#ff883e" stroke-width="2"/>
+    <use href="#port" x="247" y="165"/>
+    <path d="M247 165V76" stroke="#ff883e" stroke-width="3"/>
+  </g>
+
+  <g transform="translate(0 128)">
+    <use href="#plate"/>
+    <g transform="matrix(1 .5 -1 .5 325 16)">
+      <rect x="5" y="5" width="198" height="198" fill="url(#dots)"/>
+      <path d="M26 65h52v104h104M26 78h39v104h91M26 52h65v104h91" stroke="#78787d" stroke-width="2"/>
+      <path d="M26 39h78v104h78" stroke="#ff883e" stroke-width="3"/>
+      <path d="M26 143h27v51h129M26 91h27v39H26Z" stroke="#78787d" stroke-width="2"/>
+      <path d="M156 182h26v12" stroke="#ff883e" stroke-width="3"/>
+    </g>
+    <path d="M247 165l78 39 78-39" stroke="#ff883e" stroke-width="2.6"/>
+    <use href="#port" x="247" y="165"/>
+    <use href="#port" x="403" y="165"/>
+    <path d="M403 165V76" stroke="#ff883e" stroke-width="3"/>
+  </g>
+
+  <g stroke-linejoin="round">
+    <path d="M117 120v18l208 104v-18Z" fill="#e56926" stroke="#ffb987" stroke-width="1.5"/>
+    <path d="M325 224v18l208-104v-18Z" fill="#2c1812" stroke="#ffb987" stroke-width="1.5"/>
+    <path d="M325 224v18l208-104v-18Z" fill="url(#hatch)"/>
+    <path d="M117 120 325 16l208 104-208 104Z" fill="#ff883e" stroke="#ffbe87" stroke-width="2"/>
+    <g transform="matrix(1 .5 -1 .5 325 16)">
+      <path d="M13 13h182v182H13Z" stroke="#d95e1b" stroke-width="1.8"/>
+      <g fill="#683415">
+        <circle cx="13" cy="13" r="3"/><circle cx="195" cy="13" r="3"/>
+        <circle cx="13" cy="195" r="3"/><circle cx="195" cy="195" r="3"/>
+      </g>
+    </g>
+    <path d="M269 93 218 120l51 27m112-54 51 27-51 27m-37-71-38 88" stroke="#131316" stroke-width="15" stroke-linecap="square" stroke-linejoin="miter"/>
+  </g>
+
+  <g stroke="#bfbfc3" stroke-width="1.4">
+    <path d="M468 100l45-45h91M192 273l-53-53H30M471 406h83l45-45"/>
+    <g fill="#101014">
+      <circle cx="468" cy="100" r="5"/><circle cx="192" cy="273" r="5"/><circle cx="471" cy="406" r="5"/>
+    </g>
+  </g>
+  <g fill="#f4f3f1" font-family="Consolas, monospace" font-size="17" letter-spacing=".8">
+    <text x="604" y="44" text-anchor="end">UI</text>
+    <text x="30" y="209">ORDERS</text>
+    <text x="626" y="349" text-anchor="end">DATABASE</text>
+  </g>
+</svg>

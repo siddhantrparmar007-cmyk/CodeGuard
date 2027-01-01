@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0e0e12" />
+    <title>CodeGuard — Architecture checks for AI coding agents</title>
+    <link rel="canonical" href="https://siddhantrparmar007-cmyk.github.io/CodeGuard/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="CodeGuard — New chat. Same rules." />
+    <meta
+      property="og:description"
+      content="Help your coding agent find existing code and check changes against the rules in Git."
+    />
+    <meta property="og:url" content="https://siddhantrparmar007-cmyk.github.io/CodeGuard/" />
+    <meta
+      property="og:image"
+      content="https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/launch.jpg"
+    />
+    <meta
+      property="og:image:alt"
+      content="CodeGuard checkout example showing the same discount in two files."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="description"
+      content="Give every coding agent a current project map. Check Git changes for architecture drift, duplicate logic and risky rewrites with a local, open-source CLI."
+    />
+    <link rel="icon" href="assets/codeguard.png" type="image/png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg aria-hidden="true" width="0" height="0" class="symbols">
+      <symbol
+        id="duplicate"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+      >
+        <rect x="8" y="8" width="12" height="13" rx="2" />
+        <path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 16 16 4M5 4h11v11" />
+      </symbol>
+    </svg>
+
+    <header class="wrap">
+      <a class="brand" href="./"><span>CodeGuard</span></a>
+      <nav aria-label="Main">
+        <a href="#demo">Demo</a>
+        <a href="#workflow">Quick start</a>
+        <a href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/blob/main/docs/AUTOMATION.md"
+          >Automation</a
+        >
+        <a class="repository" href="https://github.com/siddhantrparmar007-cmyk/CodeGuard">
+          GitHub <svg aria-hidden="true"><use href="#arrow" /></svg>
+        </a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="wrap hero" aria-labelledby="headline">
+        <div class="intro">
+          <p class="label">Open source <span>/</span> Local CLI</p>
+          <h1 id="headline">New chat.<br /><em>Same rules.</em></h1>
+          <p class="summary">
+            Give your AI coding agent a live map of the repo. Catch duplicate logic, risky rewrites
+            and broken module boundaries before you merge.
+          </p>
+          <div class="actions">
+            <button class="command" title="Copy command">
+              <code>npx codeguard-dev check</code>
+              <svg aria-hidden="true"><use href="#duplicate" /></svg>
+            </button>
+            <a id="watch" class="text-link" href="assets/codeguard-launch.mp4">
+              <svg aria-hidden="true" viewBox="0 0 22 22">
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="10"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path d="m9 7 6 4-6 4Z" fill="currentColor" />
+              </svg>
+              Watch the film
+            </a>
+          </div>
+          <p class="note">Run in a trusted Git project. No API key required.</p>
+        </div>
+        <img
+          class="diagram"
+          src="layers.svg"
+          alt="The checkout interface, orders service and database as separate layers."
+          width="650"
+          height="530"
+        />
+      </section>
+      <div class="wrap agents">
+        <p class="label">Agent guides</p>
+        <ul>
+          <li>Codex</li>
+          <li>Claude Code</li>
+          <li>Cursor</li>
+          <li>Gemini CLI</li>
+          <li>GitHub Copilot</li>
+        </ul>
+      </div>
+
+      <section id="demo" class="wrap example" aria-labelledby="case-title">
+        <div>
+          <p class="label">Checkout demo</p>
+          <h2 id="case-title">One discount.<br />Two copies.</h2>
+          <p>
+            The agent adds a discount to the checkout screen. The orders service already calculates
+            it. CodeGuard points to the original function and a new database import in the UI.
+          </p>
+          <p>
+            Reusing <code>quote(prices, true)</code> clears both signals. Run your tests to verify
+            the price.
+          </p>
+          <a
+            class="text-link"
+            href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/tree/main/examples/checkout"
+          >
+            Explore the example <svg aria-hidden="true"><use href="#arrow" /></svg>
+          </a>
+        </div>
+        <figure>
+          <img
+            id="demo-image"
+            src="assets/checkout.gif"
+            loading="lazy"
+            width="1200"
+            height="660"
+            alt="The five-file checkout scan goes from two items to review to zero after reusing the quote function."
+          />
+          <div id="output" hidden>
+            <p>5 source files · 2 items to review</p>
+            <strong>src/ui/total.ts:1</strong>
+            <span>Imports src/db/prices.ts</span>
+            <strong>src/ui/total.ts:4</strong>
+            <span>Matches src/orders/quote.ts:3</span>
+            <p>After the fix · 0 items to review</p>
+          </div>
+          <figcaption>
+            <span>First scan without a policy</span>
+            <button id="toggle" hidden>Read as text</button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="workflow" class="wrap workflow" aria-labelledby="workflow-title">
+        <p class="label">Quick start</p>
+        <h2 id="workflow-title">From first scan to pull request.</h2>
+        <p>
+          Start in a Git project with a
+          <a href="https://github.com/siddhantrparmar007-cmyk/CodeGuard#try-it-in-a-git-project"
+            >supported Node.js version</a
+          >. Review the generated map and choose which boundaries your team wants to enforce.
+        </p>
+        <ol>
+          <li>
+            <div>
+              <h3>Set up once</h3>
+              <p>Create a map, configuration and agent guide. Commit the files you approve.</p>
+            </div>
+            <button class="command" title="Copy command">
+              <code>npx codeguard-dev init</code>
+              <svg aria-hidden="true"><use href="#duplicate" /></svg>
+            </button>
+          </li>
+          <li>
+            <div>
+              <h3>Start a session</h3>
+              <p>Show the agent your decisions, relevant files and current changes.</p>
+            </div>
+            <button class="command" title="Copy command">
+              <code>npx codeguard-dev context --changes</code>
+              <svg aria-hidden="true"><use href="#duplicate" /></svg>
+            </button>
+          </li>
+          <li>
+            <div>
+              <h3>Review the diff</h3>
+              <p>Inspect staged edits for scope, removed exports and policy violations.</p>
+            </div>
+            <button class="command" title="Copy command">
+              <code>npx codeguard-dev review --staged</code>
+              <svg aria-hidden="true"><use href="#duplicate" /></svg>
+            </button>
+          </li>
+        </ol>
+        <div class="automation">
+          <div>
+            <h3>Want checks to run automatically?</h3>
+            <p>Set up agent hooks for local feedback and a required CI check for approved rules.</p>
+          </div>
+          <a
+            class="text-link"
+            href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/blob/main/docs/AUTOMATION.md"
+          >
+            Read the automation guide <svg aria-hidden="true"><use href="#arrow" /></svg>
+          </a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="./"><span>CodeGuard</span></a>
+      <nav aria-label="Resources">
+        <a href="https://www.npmjs.com/package/codeguard-dev">npm</a>
+        <a href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/blob/main/docs/LANGUAGES.md"
+          >Languages</a
+        >
+        <a href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/blob/main/docs/LIMITATIONS.md"
+          >Limitations</a
+        >
+        <a href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/blob/main/LICENSE"
+          >MIT license</a
+        >
+      </nav>
+    </footer>
+    <div id="message" role="status"></div>
+    <dialog aria-label="CodeGuard launch film">
+      <form method="dialog">
+        <button autofocus>Close <span aria-hidden="true">×</span></button>
+      </form>
+      <video
+        controls
+        preload="none"
+        playsinline
+        poster="assets/launch.jpg"
+        src="assets/codeguard-launch.mp4"
+      >
+        <a href="assets/codeguard-launch.mp4">Download the film</a>
+      </video>
+    </dialog>
+    <script type="module">
+      const message = document.querySelector('#message')
+      let reset
+      for (const button of document.querySelectorAll('.command')) {
+        const code = button.querySelector('code')
+        button.setAttribute('aria-label', 'Copy ' + code.textContent)
+        button.addEventListener('click', async () => {
+          clearTimeout(reset)
+          try {
+            await navigator.clipboard.writeText(code.textContent)
+            message.textContent = 'Command copied'
+          } catch {
+            window.getSelection()?.selectAllChildren(code)
+            message.textContent = 'Select and copy the command manually'
+          }
+          reset = setTimeout(() => (message.textContent = ''), 3000)
+        })
+      }
+      const dialog = document.querySelector('dialog')
+      const video = dialog.querySelector('video')
+      document.querySelector('#watch').addEventListener('click', (event) => {
+        if (!dialog.showModal) return
+        event.preventDefault()
+        dialog.showModal()
+        video.play().catch(() => video.focus())
+      })
+      dialog.addEventListener('close', () => video.pause())
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close()
+      })
+      const toggle = document.querySelector('#toggle')
+      const demo = document.querySelector('#demo-image')
+      const output = document.querySelector('#output')
+      function showText(visible) {
+        demo.hidden = visible
+        output.hidden = !visible
+        toggle.textContent = visible ? 'Show animation' : 'Read as text'
+      }
+      showText(matchMedia('(prefers-reduced-motion: reduce)').matches)
+      toggle.hidden = false
+      toggle.addEventListener('click', () => showText(output.hidden))
+    </script>
+  </body>
+</html>

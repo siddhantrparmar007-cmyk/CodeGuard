@@ -2,6 +2,8 @@
 
 ## Current work
 
+The [landing page](https://siddhantrparmar007-cmyk.github.io/CodeGuard/) and the [checkout demo](../assets/checkout.gif) show how a developer can reuse the existing quote service. The [automation guide](AUTOMATION.md) covers manual checks, optional Codex and Claude Code hooks, and required CI. The CLI, initialization behavior and schema are unchanged.
+
 CodeGuard 0.3.1 packages the CLI for npm as codeguard-dev. The executable remains codeguard. The README includes setup, context and review in a single copyable agent prompt.
 
 Run `npx codeguard-dev check` for a read-only scan or `npx codeguard-dev init` to create the map and agent guidance. The earlier [GitHub release](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) remains available.
@@ -17,9 +19,18 @@ Verified that `npx` resolves the package binary, generates all five agent adapte
 - 8. Added ten more language parsers, map-only coverage, custom path patterns, declared links and explicit coverage warnings. See [language support](LANGUAGES.md) and [ADR 3](decisions/0003-language-coverage.md).
 - 9. [Audited the baseline](CAPABILITIES.md), then added independent policy comparison, allowlists, public files, protected exports and owner guidance. See [ADR 4](decisions/0004-policy-comparison.md).
 - 10. Added scope and JS/TS review for rewrites, changed exports, moves, test reductions and complexity. Added structural duplication, cycle and possible UI-to-database warnings. Extended context with implementation locations, conventions, contracts, exception reasons and work in progress.
-- 11. Added opt-in Gitleaks, isolated trusted CI example, short first scan, initialization findings, the checkout fixture and a [30-second walkthrough](../assets/checkout.gif) using real output.
+- 11. Added opt-in Gitleaks, isolated trusted CI example, short first scan, initialization findings, the checkout fixture and an animated walkthrough based on CLI output.
+- 12. Added the orange checkout animation, 36-second launch video, static site and agent automation examples. The Pages workflow publishes the site and its four public assets on changes to main.
 
 ## Local verification
+
+### 0.3.1 launch materials
+
+Reproduced the two potential findings without a policy on five checkout source files. Reusing `quote(prices, true)` returned zero items. Separately verified that focused context in the documented example includes the pricing decision and `src/orders/quote.ts:3`. Checked the optional hook example with simulated events. Live agent sessions were not exercised.
+
+On Windows, `pnpm verify` passed 93 tests in 11 files and the configured scan found zero issues in 42 source files. Checked landing page layout between 320 and 1440 CSS pixels, command copying and the reduced-motion text view. Tested the 36-second H.264/AAC film at phone and desktop widths with an HTTP server supporting range requests. The 14.4-second GIF has 360 frames at 25 fps.
+
+Staged and trusted-base review against `0e38cac` each flagged the new Pages workflow once under `review.sensitive`. Reviewed its main-branch condition, pinned actions, explicit file list and deployment permissions. The workflow has read-only access to repository contents. No CodeGuard policy changed.
 
 ### 0.3.0
 

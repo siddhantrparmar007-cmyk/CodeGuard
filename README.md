@@ -2,11 +2,11 @@
 
 [![CodeGuard CI](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml)
 
-**Keep AI coding agents aligned with your architecture across sessions.** CodeGuard shows each new agent where existing code lives, flags duplicate logic and risky rewrites, and checks changes against the rules your team approved. It runs locally without an API key.
+**[New chat. Same rules.](https://siddhantrparmar007-cmyk.github.io/CodeGuard/)** CodeGuard gives your coding agent a fresh map of the repo and the decisions behind it. Its local CLI flags duplicate logic, reviews Git changes for risky rewrites and checks the boundaries your team approved. No API key required.
 
-![A 30-second checkout example. CodeGuard flags direct database access and a duplicate pricing function. Reusing the quote service clears both warnings.](assets/checkout.gif)
+![CodeGuard flags a database import and a copied pricing function in checkout. A developer reuses the quote service and reruns the scan. Both warnings clear.](assets/checkout.gif)
 
-[Try it](#try-it-in-a-git-project) · [Checkout example](examples/checkout) · [Team setup](#enforce-rules-in-ci) · [What it can miss](docs/LIMITATIONS.md)
+[Watch the 36-second demo](https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/codeguard-launch.mp4) · [Try it](#try-it-in-a-git-project) · [Checkout example](examples/checkout) · [Automate checks](docs/AUTOMATION.md) · [What it can miss](docs/LIMITATIONS.md)
 
 ## Try it in a Git project
 
@@ -40,6 +40,8 @@ For repeated use, install the tarball that `pnpm pack` prints with `npm install 
 </details>
 
 ## Give this to your coding agent
+
+**CodeGuard runs on demand.** Setup writes project guidance. There is no background watcher or built-in `/codeguard` command. For automatic feedback, [configure Codex or Claude Code hooks](docs/AUTOMATION.md) to refresh context at session start and review matching edits. Use a [required CI check](#enforce-rules-in-ci) to enforce approved rules before merging.
 
 Copy this block into your coding agent. Remove any agents you don't use from the setup command. Initialization preserves existing files.
 
