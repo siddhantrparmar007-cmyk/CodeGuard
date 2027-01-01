@@ -25,6 +25,7 @@ export interface Change {
 }
 
 export interface Graph {
+  implementations?: { path: string; line: number; name: string }[]
   files: string[]
   edges: Array<
     { from: string; to: string } & (

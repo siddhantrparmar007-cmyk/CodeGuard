@@ -1,6 +1,10 @@
 # Development progress
 
-CodeGuard 0.2.0 is a multi-language source release candidate. [GitHub](https://github.com/siddhantrparmar007-cmyk/CodeGuard) hosts the source, examples, documentation and CI workflow on `main`.
+## Current work
+
+CodeGuard 0.3.0 adds a zero-config first scan, architectural policy comparison and Git review for AI-assisted development.
+
+The previous source baseline is `125c858`. Download the CLI from [GitHub Releases](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0).
 
 ## Completed phases
 
@@ -9,8 +13,21 @@ CodeGuard 0.2.0 is a multi-language source release candidate. [GitHub](https://g
 - 4–6. Added Git snapshot review, quality signals, explicitly authorized commands and npm audit, versioned reports, thresholds and stateless status.
 - 7. Created CI, documentation, a working example and a local tarball. The repository checks its own production and test boundaries.
 - 8. Added ten more language parsers, map-only coverage, custom path patterns, declared links and explicit coverage warnings. See [language support](LANGUAGES.md) and [ADR 3](decisions/0003-language-coverage.md).
+- 9. [Audited the baseline](CAPABILITIES.md), then added independent policy comparison, allowlists, public files, protected exports and owner guidance. See [ADR 4](decisions/0004-policy-comparison.md).
+- 10. Added scope and JS/TS review for rewrites, changed exports, moves, test reductions and complexity. Added structural duplication, cycle and possible UI-to-database warnings. Extended context with implementation locations, conventions, contracts, exception reasons and work in progress.
+- 11. Added opt-in Gitleaks, isolated trusted CI example, short first scan, initialization findings, the checkout fixture and a [30-second walkthrough](../assets/checkout.gif) using real output.
 
 ## Local verification
+
+### 0.3.0
+
+Windows, Node 24.18.0, Git 2.55.0 and pnpm 11.25.0. `pnpm verify` passed formatting, ESLint with zero warnings allowed, typechecking, 93 tests in 11 files, build and `codeguard check --require-config`. The self-check reported zero errors, warnings and notes across 42 files. Context found 113 resolved imports in 10 groups, a current map and zero coverage warnings. All [six checkout scenarios](CAPABILITIES.md#evidence-after-implementation) passed. The read-only five-file example reported two signals before reusing the service and zero afterward.
+
+`node dist/cli.js review --trusted-base HEAD --format json` against `125c858` returned 1 under this repository's warning threshold. Zero errors, 16 warnings and two configuration notes. The warnings cover the large patch, the security guide, four index files, four changed internal TypeScript exports and six changed functions above the branch threshold. Reviewed the internal call sites and split complex new helpers. The existing analyzer, traversal, option parsing, CLI, change classification and context rendering functions remain candidates for focused simplification. The CLI and JSON format stay at schema v1. No threshold was relaxed.
+
+Tested the tarball with explicit `npx --package` in a separate Git project. The registry name `codeguard` belongs to a different package. Use the [GitHub release command](../README.md#try-it-in-a-git-project). Scanner states were exercised through offline subprocess fixtures. Live Gitleaks and live npm advisories remain unverified. Check the [workflow runs](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml) for platform results.
+
+### 0.2.0 baseline
 
 Windows, Node 24.18.0, Git 2.55.0 and pnpm 11.25.0. Frozen installation, formatting, lint, typecheck, 76 offline tests, build and CLI smoke checks passed. The self-check covered 36 source and test files with 91 resolved imports and no findings. The saved map matched. The pnpm dependency audit returned no known vulnerabilities.
 
@@ -20,6 +37,6 @@ The initial worktree review exited 1 under the warning threshold. Its three warn
 
 ## Next session
 
-Read [architecture](ARCHITECTURE.md), [ADR 1](decisions/0001-local-cli.md) and [ADR 2](decisions/0002-architecture-memory.md). Check Git status, rebuild, run `pnpm codeguard context --changes` and verify with `pnpm verify`. Keep inferred structure separate from approved policy.
+Read [architecture](ARCHITECTURE.md), [ADR 2](decisions/0002-architecture-memory.md) and [ADR 4](decisions/0004-policy-comparison.md). Check Git status, rebuild, run `pnpm codeguard context --changes` and verify with `pnpm verify`. Review pending signals before release. Keep inferred structure separate from approved policy.
 
 The first Windows CI run exposed a short-path mismatch in Git worktree checks. The normalization fix passed Windows, Linux and macOS. Check [GitHub Actions](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml) for the current commit. Live registry testing of the npm adapter remains pending. See [limitations](LIMITATIONS.md) before extending import resolution. No npm package has been published by this project.

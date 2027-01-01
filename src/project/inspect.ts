@@ -79,9 +79,11 @@ export function enabledChecks(config: Config) {
   return [
     ...Object.entries(config.checks)
       .filter(([, enabled]) => enabled)
-      .map(([id]) => id),
+      .map(([id]) => (id === 'maxComplexity' ? 'complexity' : id)),
+    ...(config.architecture.contracts.length ? ['contracts'] : []),
     ...config.commands.map((c) => 'command.' + c.id),
     ...(config.security.npmAudit ? ['security.npmAudit'] : []),
+    ...(config.security.gitleaks ? ['security.gitleaks'] : []),
   ]
 }
 

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import ts from 'typescript'
+import { complexity, structuralHash } from './quality.js'
 
 interface Reference {
   line: number
@@ -30,12 +31,19 @@ function firstError(source: ts.SourceFile) {
   return program.getSyntacticDiagnostics(source)[0]?.start
 }
 
-export function parseSource(path: string, text: string, checkDuplication: boolean) {
+export function parseSource(
+  path: string,
+  text: string,
+  checkDuplication: boolean,
+  measure = false,
+) {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest)
   const line = (offset: number) => source.getLineAndCharacterOfPosition(offset).line + 1
   const error = firstError(source)
   const references: Reference[] = []
-  const bodies: { hash: string; line: number }[] = []
+  const bodies: { hash: string; line: number; structure?: string }[] = []
+  const functions: { hash: string; line: number; name: string; score: number }[] = []
+  const tests = { cases: 0, assertions: 0, restricted: 0 }
   const declarations: { name: string; line: number }[] = []
 
   function record(node: ts.Node, argument: ts.Node | undefined, names?: string[]) {
@@ -44,6 +52,22 @@ export function parseSource(path: string, text: string, checkDuplication: boolea
       specifier: argument && ts.isStringLiteralLike(argument) ? argument.text : undefined,
       names,
     })
+  }
+
+  function countTestCalls(callee: ts.Expression) {
+    if (ts.isIdentifier(callee)) {
+      if (['it', 'test'].includes(callee.text)) tests.cases++
+      if (['expect', 'assert'].includes(callee.text)) tests.assertions++
+      if (['xit', 'xtest', 'fit', 'fdescribe', 'xdescribe'].includes(callee.text))
+        tests.restricted++
+    } else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
+      if (callee.expression.text === 'assert') tests.assertions++
+      if (
+        ['it', 'test', 'describe'].includes(callee.expression.text) &&
+        ['skip', 'todo', 'only'].includes(callee.name.text)
+      )
+        tests.restricted++
+    }
   }
 
   function visit(node: ts.Node) {
@@ -62,6 +86,7 @@ export function parseSource(path: string, text: string, checkDuplication: boolea
       record(node, ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined)
     } else if (ts.isCallExpression(node)) {
       const callee = node.expression
+      if (measure) countTestCalls(callee)
       if (
         callee.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(callee) && callee.text === 'require')
@@ -71,18 +96,27 @@ export function parseSource(path: string, text: string, checkDuplication: boolea
     }
 
     if (
-      checkDuplication &&
+      (checkDuplication || measure) &&
       (ts.isFunctionDeclaration(node) ||
         ts.isFunctionExpression(node) ||
         ts.isMethodDeclaration(node) ||
         ts.isArrowFunction(node))
     ) {
       const body = node.body
-      if (body && ts.isBlock(body) && body.statements.length >= 4) {
+      if (body && measure) {
+        functions.push({
+          hash: createHash('sha256').update(body.getText(source)).digest('hex'),
+          line: line(node.getStart(source)),
+          name: node.name && ts.isIdentifier(node.name) ? node.name.text : 'function',
+          score: complexity(body),
+        })
+      }
+      if (checkDuplication && body && ts.isBlock(body) && body.statements.length >= 4) {
         const printed = printer.printNode(ts.EmitHint.Unspecified, body, source)
         if (printed.length >= 120) {
           bodies.push({
             hash: createHash('sha256').update(printed).digest('hex'),
+            structure: structuralHash(body),
             line: line(node.getStart(source)),
           })
         }
@@ -104,6 +138,9 @@ export function parseSource(path: string, text: string, checkDuplication: boolea
     }
   }
   return {
+    source,
+    functions,
+    tests,
     references,
     declarations,
     bodies,

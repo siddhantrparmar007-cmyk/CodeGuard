@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) · Architecture checks and Git review
+
+- Added a short read-only first scan and immediate feedback during initialization. Existing v1 settings remain valid.
+- Compare policy with Git and require a trusted revision in CI. Added module allowlists, public entry points, protected interfaces and owner review.
+- Review scope, JS/TS rewrites, changed exports, test reductions, complexity and relocated code. Find structural duplicates, cycles and possible UI-to-storage coupling.
+- Added source-linked engineering guidance, opt-in Gitleaks and an executable checkout example. Teams that fail on warnings should review new signals before rollout.
+
 ## 0.2.0 · multi-language source release candidate
 
 - Added dependency extraction for Python, Go, Java, Ruby, Rust, PHP, C, C++, Bash and CSS using bundled Tree-sitter grammars.

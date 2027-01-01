@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "checks": { "documentation": false, "maxComplexity": 5 },
+  "architecture": {
+    "layers": [
+      {
+        "name": "ui",
+        "patterns": ["src/ui/**"],
+        "allowImportsFrom": ["orders"],
+        "forbidImportsFrom": ["database"],
+        "responsibility": "Show the checkout total."
+      },
+      {
+        "name": "orders",
+        "patterns": ["src/orders/**"],
+        "owner": "Orders team",
+        "publicFiles": ["src/orders/quote.ts"],
+        "responsibility": "Calculate quotes and discounts."
+      },
+      { "name": "database", "patterns": ["src/db/**"], "protected": true, "owner": "Data team" }
+    ],
+    "contracts": [{ "path": "src/orders/quote.ts", "exports": ["quote"] }],
+    "exceptions": [
+      {
+        "from": "src/ui/legacy.ts",
+        "to": "src/orders/round.ts",
+        "reason": "Temporary legacy receipt rendering until migration."
+      }
+    ]
+  },
+  "guidance": {
+    "conventions": ["Store amounts as integer cents."],
+    "verification": ["codeguard check", "codeguard review"]
+  }
+}

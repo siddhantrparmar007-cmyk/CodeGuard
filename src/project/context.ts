@@ -1,7 +1,7 @@
 import { CONFIG_FILE, type Config } from '../config/index.js'
 import { prose, quote } from '../core/text.js'
 import { languageCoverage } from '../core/languages.js'
-import type { Change, Graph, Reader } from '../core/types.js'
+import type { Change, Check, Graph, Reader } from '../core/types.js'
 import {
   ARCH_FILE,
   MAP_FILE,
@@ -36,6 +36,7 @@ export function projectContext(
   graph: Graph,
   changes?: Change[],
   focus?: string,
+  policy?: Check,
 ) {
   const modules = summarize(graph)
   const project = inspectProject(paths, read)
@@ -48,6 +49,11 @@ export function projectContext(
   const boundaryChecks = enforcement(config)
   const boundaries = layerRules(config)
   const related = focus ? graph.edges.filter((e) => e.from === focus || e.to === focus) : []
+  const relevant = new Set(related.flatMap((e) => [e.from, e.to]))
+  if (focus) relevant.add(focus)
+  const currentWork = prose(
+    read('docs/PROGRESS.md')?.match(/^## +(?:Current work|Next session)\s*\r?\n+([^\r\n]+)/im)?.[1],
+  )
   return {
     schemaVersion: 1,
     initialized,
@@ -65,6 +71,16 @@ export function projectContext(
       'docs/LIMITATIONS.md',
     ].filter((p) => paths.includes(p)),
     declared: {
+      policy,
+      currentWork,
+      conventions: config.guidance.conventions.map(prose).filter((s): s is string => !!s),
+      verification: config.guidance.verification.map(prose).filter((s): s is string => !!s),
+      contracts: config.architecture.contracts
+        .slice(0, 12)
+        .map((c) => ({ path: c.path, exports: c.exports.slice(0, 15) })),
+      exceptionDetails: config.architecture.exceptions
+        .slice(0, 8)
+        .map(({ from, to, reason }) => ({ from, to, reason: prose(reason) })),
       links: config.architecture.links.slice(0, 15).map(({ from, to }) => ({ from, to })),
       overview: prose(
         read(ARCH_FILE)?.match(/^## +(?:System )?Overview\s*\r?\n+([^\r\n]+)/im)?.[1],
@@ -78,6 +94,9 @@ export function projectContext(
       checks: enabledChecks(config),
     },
     inferred: {
+      implementations: (graph.implementations ?? [])
+        .filter((item) => !focus || relevant.has(item.path))
+        .slice(0, 12),
       languages: languageCoverage(graph.files, true),
       sharedFiles: sharedFiles(graph),
       sourceCount: graph.files.length,
@@ -88,7 +107,9 @@ export function projectContext(
       coverageWarnings: gaps.length,
       violations:
         boundaryChecks === 'enabled'
-          ? graph.findings.filter((f) => f.rule === 'architecture.forbidden-import').length
+          ? graph.findings.filter(
+              (f) => f.rule.startsWith('architecture.') && f.severity === 'error',
+            ).length
           : null,
     },
     ...(changes ? { changes: changes.slice(0, 15), changeCount: changes.length } : {}),
@@ -122,6 +143,10 @@ export function contextMarkdown(context: ReturnType<typeof projectContext>) {
     '',
     ...(declared.overview ? ['From ' + quote(ARCH_FILE) + ' — ' + declared.overview, ''] : []),
     'Boundary checks — ' + declared.boundaryChecks,
+    ...(declared.policy
+      ? ['Policy comparison — ' + declared.policy.status + ' · ' + declared.policy.detail]
+      : ['Showing working settings. Run codeguard review to compare with Git.']),
+    ...(declared.currentWork ? ['Current work (docs/PROGRESS.md) — ' + declared.currentWork] : []),
     '',
     ...(declared.boundaries.length
       ? declared.boundaries.map((rule) => '- ' + quote(rule))
@@ -135,12 +160,23 @@ export function contextMarkdown(context: ReturnType<typeof projectContext>) {
     ...declared.links.map(
       (link) => '- Declared dependency ' + quote(link.from) + ' → ' + quote(link.to),
     ),
+    ...declared.contracts.map(
+      (c) => '- Preserve ' + quote(c.path) + ' — ' + c.exports.map(quote).join(', '),
+    ),
+    ...declared.exceptionDetails.map(
+      (e) =>
+        '- Exception ' + quote(e.from) + ' → ' + quote(e.to) + ' — ' + (e.reason ?? 'see policy'),
+    ),
+    ...declared.conventions.map((v) => '- Convention (codeguard.config.json) — ' + v),
     '',
     '## Inferred directory imports',
     '',
     `${inferred.sourceCount} source files · ${inferred.resolvedImports} local imports · ${inferred.moduleCount} directories · saved map ${inferred.mapState}`,
     `${inferred.coverageWarnings} coverage warnings · ${inferred.violations === null ? 'boundaries unchecked' : inferred.violations + ' forbidden imports'}`,
     ...inferred.modules.map(moduleLine),
+    ...inferred.implementations.map(
+      (i) => '- Existing export ' + quote(i.name) + ' · ' + quote(i.path + ':' + i.line),
+    ),
     ...(inferred.sharedFiles.length
       ? [
           '',
@@ -153,6 +189,7 @@ export function contextMarkdown(context: ReturnType<typeof projectContext>) {
     '## Verification',
     '',
     'CodeGuard checks — ' + (declared.checks.join(', ') || 'none configured'),
+    ...declared.verification.map((v) => '- Required (codeguard.config.json) — ' + quote(v)),
     'Script names from package.json — ' +
       (project.scripts.map(quote).join(', ') || 'none detected'),
     'Reuse existing modules. Run relevant tests, codeguard check and codeguard review before handoff.',

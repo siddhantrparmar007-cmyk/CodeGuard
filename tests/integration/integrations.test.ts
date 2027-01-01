@@ -28,6 +28,38 @@ afterEach(() => {
 const security = { npmAudit: true }
 const audit = parseConfig({ version: 1, security })
 
+it('requires opt-in for Gitleaks and distinguishes matches from tool errors without leaking output', async () => {
+  const config = parseConfig({ version: 1, security: { gitleaks: true } })
+  expect((await runIntegrations(root, config, false)).checks[0]?.status).toBe('skipped')
+  expect(execFile).not.toHaveBeenCalled()
+  const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process')
+  for (const [code, status] of [
+    [0, 'passed'],
+    [42, 'findings'],
+    [1, 'failed'],
+    [126, 'failed'],
+    [-1, 'unavailable'],
+  ] as const) {
+    vi.mocked(execFile).mockImplementationOnce((_file, _args, options, callback) =>
+      code < 0
+        ? actual.execFile('codeguard-no-such-gitleaks', [], options, callback)
+        : actual.execFile(
+            process.execPath,
+            ['-e', 'console.log("private-value");process.exitCode=' + code],
+            options,
+            callback,
+          ),
+    )
+    const result = await runIntegrations(root, config, true)
+    expect(vi.mocked(execFile).mock.calls.at(-1)?.[1]).toEqual(
+      expect.arrayContaining(['dir', '--exit-code=42', '--redact=100', root]),
+    )
+    expect(result.checks[0]?.status).toBe(status)
+    expect(result.findings).toHaveLength(code === 42 ? 1 : 0)
+    expect(JSON.stringify(result)).not.toContain('private-value')
+  }
+})
+
 it('executes nothing without explicit authorization, including configured checks', async () => {
   const configured = parseConfig({
     version: 1,

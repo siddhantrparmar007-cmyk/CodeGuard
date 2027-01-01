@@ -1,18 +1,20 @@
 import { readFileSync } from 'node:fs'
 import { analyze } from '../analyzers/index.js'
-import { CONFIG_FILE, ConfigError, loadConfig } from '../config/index.js'
-import { fileState, readFileSafe } from '../core/files.js'
+import { CONFIG_FILE, ConfigError } from '../config/index.js'
+import { readFileSafe } from '../core/files.js'
 import { redact } from '../core/text.js'
 import { languageCoverage } from '../core/languages.js'
 import type { Reader } from '../core/types.js'
-import { repositoryRoot, reviewChanges, workingFiles } from '../git/index.js'
+import { repositoryRoot, reviewChanges, revision, workingFiles } from '../git/index.js'
 import { runIntegrations } from '../integrations/index.js'
 import { projectContext, contextMarkdown } from '../project/context.js'
 import { initialize, saveMap } from '../project/init.js'
 import { enabledChecks, inspectProject } from '../project/inspect.js'
 import { ARCH_FILE, MAP_FILE, documentationFindings, renderMap, summarize } from '../project/map.js'
-import { formatReport, makeReport, staticChecks } from '../reporting/report.js'
+import { formatReport, makeReport, staticChecks, quickReport } from '../reporting/report.js'
 import { help, options, UsageError } from './options.js'
+import { selectPolicy } from './policy.js'
+import { scopeFindings } from './scope.js'
 
 function output(json: boolean, data: unknown, lines: string[], code = 0) {
   const text = json
@@ -23,19 +25,6 @@ function output(json: boolean, data: unknown, lines: string[], code = 0) {
       )
     : lines.map(redact).join('\n')
   return { text, code }
-}
-
-function configured(root: string, staged: boolean, files: string[], read: Reader) {
-  let initialized
-  try {
-    initialized = staged ? files.includes(CONFIG_FILE) : fileState(root, CONFIG_FILE) === 'file'
-  } catch {
-    throw new ConfigError(
-      'Cannot read ' + CONFIG_FILE + '. Check permissions and remove unsafe links.',
-    )
-  }
-  const config = loadConfig(initialized ? read(CONFIG_FILE) : undefined, initialized)
-  return { initialized, config }
 }
 
 export async function run(args: string[], cwd: string) {
@@ -55,10 +44,18 @@ export async function run(args: string[], cwd: string) {
     }
     const { command, values, selected } = parsed
     const root = repositoryRoot(cwd)
-    const review = command === 'review' || values.changes ? reviewChanges(root, values) : undefined
+    const trusted = values['trusted-base']
+    const review =
+      command === 'review' || values.changes
+        ? reviewChanges(root, { staged: values.staged, base: trusted ?? values.base })
+        : undefined
     const files = review?.files ?? workingFiles(root)
     const read: Reader = review?.read ?? ((p) => readFileSafe(root, p))
-    const { initialized, config } = configured(root, !!values.staged, files, read)
+    const hash =
+      review?.hash ??
+      (command === 'check' || command === 'context' ? revision(root, trusted) : undefined)
+    const policy = selectPolicy(root, files, read, !!values.staged, hash, trusted !== undefined)
+    const { initialized, config } = policy
     if (values['require-config'] && !initialized)
       throw new ConfigError(
         'Missing ' + CONFIG_FILE + '. Restore the policy or run codeguard init.',
@@ -110,19 +107,26 @@ export async function run(args: string[], cwd: string) {
           dryRun: !!values['dry-run'],
           project,
           modules: modules.length,
+          findings: graph.findings,
           ...result,
         },
         [
           ...overview,
           `Inferred ${modules.length} source directories. Review coverage with codeguard check.`,
+          ...graph.findings
+            .slice(0, 3)
+            .map((f) => `${f.path}${f.line ? ':' + f.line : ''} · ${f.evidence} → ${f.suggestion}`),
+          `${graph.findings.length} static findings. Run codeguard check for the full report.`,
           ...result.actions.map((a) => a.action + ' ' + a.path),
           ...result.guidance,
         ],
       )
     }
 
-    const changed = review ? new Set(review.changes.map((c) => c.path)) : undefined
-    const graph = await analyze(files, read, config, changed)
+    const changed = review
+      ? new Set([...review.deleted, ...review.changes.map((c) => c.path)])
+      : undefined
+    const graph = await analyze(files, read, config, changed, policy.baseline, review?.previous)
     if (command === 'context') {
       const focus = values.focus?.replaceAll('\\', '/')
       if (focus !== undefined && !graph.files.includes(focus))
@@ -137,6 +141,7 @@ export async function run(args: string[], cwd: string) {
         graph,
         review?.changes,
         focus,
+        policy.check,
       )
       return output(json, context, contextMarkdown(context))
     }
@@ -161,6 +166,8 @@ export async function run(args: string[], cwd: string) {
     const findings = graph.findings.filter(
       (f) =>
         fullScan ||
+        trusted !== undefined ||
+        f.rule.startsWith('contracts.') ||
         f.path === CONFIG_FILE ||
         f.rule === 'analysis.map-only' ||
         changed?.has(f.path) ||
@@ -170,14 +177,19 @@ export async function run(args: string[], cwd: string) {
     if (config.checks.documentation && initialized) {
       findings.push(...documentationFindings(map, read(MAP_FILE), read(ARCH_FILE) !== undefined))
     }
-    if (review) findings.push(...review.findings)
+    findings.push(...policy.findings)
+    if (review && changed)
+      findings.push(...review.findings, ...scopeFindings(changed, config, values.scope))
     const languages = languageCoverage(graph.files, true)
     const checks = staticChecks(config, findings, initialized, languages, !!review)
-    if (!review) {
-      const external = await runIntegrations(root, config, !!values['allow-exec'])
-      checks.push(...external.checks)
-      findings.push(...external.findings)
-    }
+    checks.unshift(policy.check)
+    const external = await runIntegrations(
+      root,
+      config,
+      command === 'check' && !!values['allow-exec'] && !policy.findings.length,
+    )
+    checks.push(...external.checks)
+    findings.push(...external.findings)
     const report = makeReport(
       config,
       checks,
@@ -188,7 +200,12 @@ export async function run(args: string[], cwd: string) {
         : undefined,
       languages,
     )
-    return output(json, report, formatReport(report), report.exitCode)
+    return output(
+      json,
+      report,
+      !initialized && !review ? quickReport(report) : formatReport(report),
+      report.exitCode,
+    )
   } catch (error) {
     const code = error instanceof ConfigError || error instanceof UsageError ? 2 : 3
     const message =

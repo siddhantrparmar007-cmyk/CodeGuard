@@ -154,6 +154,38 @@ async function audit(root: string, findings: Finding[]): Promise<Check> {
   return { id, status: 'findings' }
 }
 
+// Use a distinct findings exit code. Keep raw matches and stderr out of reports.
+async function secrets(root: string, findings: Finding[]): Promise<Check> {
+  const id = 'security.gitleaks'
+  const result = await execute(
+    dirname(process.execPath),
+    'gitleaks',
+    ['dir', '--no-banner', '--redact=100', '--exit-code=42', '--ignore-gitleaks-allow', root],
+    60_000,
+  )
+  if (result.status !== 'exited') return { id, ...result }
+  if (result.code === 0)
+    return { id, status: 'passed', detail: 'Directory scan only. Git history was not checked.' }
+  if (result.code !== 42)
+    return {
+      id,
+      status: 'failed',
+      detail: 'Gitleaks failed. Check CLI version, configuration and file access.',
+    }
+  findings.push({
+    rule: id,
+    path: '.',
+    severity: 'error',
+    confidence: 'potential',
+    evidence:
+      'Gitleaks reported possible secrets in the working directory. Raw matches are withheld.',
+    explanation: 'A match needs private review before these changes are shared.',
+    suggestion:
+      'Inspect the redacted Gitleaks report locally. Remove and rotate any exposed credentials.',
+  })
+  return { id, status: 'findings' }
+}
+
 export async function runIntegrations(
   root: string,
   config: Config,
@@ -164,7 +196,7 @@ export async function runIntegrations(
   const skipped = (id: string): Check => ({
     id,
     status: 'skipped',
-    detail: 'Review configured commands and registry access before using --allow-exec.',
+    detail: 'Requires check --allow-exec with reviewed settings and no pending policy changes.',
   })
   for (const command of config.commands) {
     const id = 'command.' + command.id
@@ -184,5 +216,7 @@ export async function runIntegrations(
   }
   if (config.security.npmAudit)
     checks.push(allowExec ? await audit(root, findings) : skipped('security.npmAudit'))
+  if (config.security.gitleaks)
+    checks.push(allowExec ? await secrets(root, findings) : skipped('security.gitleaks'))
   return { checks, findings }
 }

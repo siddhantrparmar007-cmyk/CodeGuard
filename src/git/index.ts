@@ -42,7 +42,7 @@ function indexSnapshot(root: string) {
   return { files, others: [], read: blobReader(root, blobs) }
 }
 
-function revision(root: string, base?: string) {
+export function revision(root: string, base?: string) {
   if (base !== undefined && (!base || /^-|[\0\r\n]/.test(base)))
     throw new Error('Invalid base revision.')
   const ref = (base ?? 'HEAD') + '^{commit}'
@@ -60,6 +60,19 @@ function revision(root: string, base?: string) {
   // Only an unborn branch can legitimately have no HEAD.
   git(root, ['symbolic-ref', '--quiet', 'HEAD'])
   return undefined
+}
+
+export function revisionSnapshot(root: string, hash: string) {
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(hash)) throw new Error('Invalid revision ID.')
+  const blobs = new Map<string, string>()
+  const files = new Set<string>()
+  for (const row of records(git(root, ['ls-tree', '-r', '-z', '--full-tree', hash, '--']))) {
+    const match = /^(\d+) (?:blob|commit) ([0-9a-f]+)\t(.+)$/s.exec(row)
+    if (!match?.[2] || !match[3]) throw new Error('Cannot read the base file inventory.')
+    files.add(match[3])
+    if (match[1]?.startsWith('100')) blobs.set(match[3], match[2])
+  }
+  return { files, read: blobReader(root, blobs) }
 }
 
 const kinds = { A: 'added', M: 'modified', D: 'deleted', R: 'renamed', T: 'typechange' } as const
@@ -123,8 +136,11 @@ export function reviewChanges(root: string, options: { staged?: boolean; base?: 
     a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
   )
   const deleted = changes.flatMap((c) => (c.kind === 'deleted' ? [c.path] : (c.previousPath ?? [])))
-  const findings = assessChanges(changes, read, blobReader(root, old))
+  const previous = blobReader(root, old)
+  const findings = assessChanges(changes, read, previous)
   return {
+    previous,
+    hash,
     changes,
     findings,
     files,

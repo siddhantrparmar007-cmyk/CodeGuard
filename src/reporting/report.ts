@@ -23,11 +23,20 @@ export function staticChecks(
     [
       'architecture',
       config.checks.boundaries,
-      config.architecture.layers.some((l) => l.forbidImportsFrom.length)
+      config.architecture.layers.some(
+        (l) => l.forbidImportsFrom.length || l.allowImportsFrom || l.publicFiles,
+      )
         ? undefined
         : 'No prohibited imports configured.',
     ],
     ['resolution', config.checks.resolution],
+    ['contracts', config.architecture.contracts.length > 0],
+    ['cycles', config.checks.cycles, jsOnly],
+    [
+      'complexity',
+      config.checks.maxComplexity > 0,
+      review ? jsOnly : 'Runs on changed JS/TS functions during review.',
+    ],
     [
       'duplication',
       config.checks.duplication,
@@ -49,7 +58,7 @@ export function staticChecks(
       !hasParser &&
       id !== 'documentation' &&
       id !== 'review' &&
-      !(id === 'architecture' && config.architecture.links.length)
+      !(['architecture', 'cycles'].includes(id) && config.architecture.links.length)
     const detail = !enabled
       ? 'Disabled by configuration.'
       : (reason ?? (noSources ? 'No source files with an import parser.' : undefined))
@@ -143,4 +152,30 @@ export function formatReport(report: ReturnType<typeof makeReport>) {
       '  → ' + f.suggestion,
     )
   return [...lines, '', ...report.limitations]
+}
+
+export function quickReport(report: ReturnType<typeof makeReport>) {
+  const { summary, findings } = report
+  const lines = [
+    `CodeGuard · ${summary.sources} source file${summary.sources === 1 ? '' : 's'} · ${findings.length} item${findings.length === 1 ? '' : 's'} to review`,
+  ]
+  if (!summary.sources)
+    lines.push('No supported source files found. Check the Git root and ignored paths.')
+  else if (!findings.length) lines.push('No issues found by the available static checks.')
+  for (const finding of findings.slice(0, 5)) {
+    lines.push(
+      '',
+      `${finding.path}${finding.line ? ':' + finding.line : ''}  [${finding.confidence}]  ${finding.rule}`,
+      '  ' + finding.evidence,
+      '  → ' + finding.suggestion,
+    )
+  }
+  if (findings.length > 5)
+    lines.push(`… ${findings.length - 5} more. Use codeguard check --format json for all findings.`)
+  return [
+    ...lines,
+    '',
+    'Read-only scan · no approved policy, tests or external tools.',
+    'Next · codeguard init saves a project map and guidance for your coding agent.',
+  ]
 }

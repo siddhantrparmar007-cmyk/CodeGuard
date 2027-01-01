@@ -8,6 +8,7 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -236,18 +237,7 @@ it('includes an unchanged importer when an added file redirects its dependency',
   put('codeguard.config.json', JSON.stringify(config))
   put('src/domain/main.ts', 'import "../ui/widget"')
   put('src/ui/widget/index.ts', 'export {}')
-  git('add', '.')
-  git(
-    '-c',
-    'user.name=Test',
-    '-c',
-    'user.email=test@example.invalid',
-    '-c',
-    'commit.gpgSign=false',
-    'commit',
-    '-m',
-    'fixture',
-  )
+  baseline()
   put('src/ui/widget.ts', 'export {}')
   const result = await json(1, 'review', '--base', 'main')
   expect(result.affected).toEqual(['src/domain/main.ts'])
@@ -282,4 +272,229 @@ it('uses the selected Git snapshot across languages and surfaces partial coverag
   const report = await json(0, 'check')
   expect(report.summary.error).toBe(0)
   expect(report.findings).toContainEqual(expect.objectContaining({ rule: 'analysis.map-only' }))
+})
+
+function baseline() {
+  git('add', '.')
+  git(
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.invalid',
+    '-c',
+    'commit.gpgSign=false',
+    'commit',
+    '-m',
+    'fixture',
+  )
+}
+
+function checkout() {
+  cpSync(new URL('../../examples/checkout/', import.meta.url), root, { recursive: true })
+  baseline()
+}
+const ui = 'src/ui/total.ts'
+const orders = 'src/orders/quote.ts'
+const configFile = 'codeguard.config.json'
+const violation = "import { prices } from '../db/prices.js'\nexport const total = prices.length"
+
+it('A · blocks direct database imports and private entry points, allowing a reasoned exception', async () => {
+  checkout()
+  put(ui, violation)
+  put('src/ui/details.ts', "import '../orders/round.js'")
+  put('src/ui/legacy.ts', "import '../orders/round.js'")
+  put('src/ui/other.ts', "import '../misc.js'")
+  put('src/misc.ts', 'export {}')
+  const report = await json(1, 'check', '--trusted-base', 'HEAD')
+  expect(report.findings).toMatchObject([
+    { path: 'src/ui/details.ts', rule: 'architecture.private-import' },
+    { path: 'src/ui/other.ts', rule: 'architecture.forbidden-import' },
+    {
+      path: ui,
+      line: 1,
+      rule: 'architecture.forbidden-import',
+      confidence: 'confirmed',
+      evidence: expect.stringContaining('src/db/prices.ts'),
+    },
+  ])
+})
+
+it('B · identifies a substantial rewrite and its exported API without assuming intent', async () => {
+  checkout()
+  const path = 'src/orders/delivery.ts'
+  put(
+    path,
+    `export function delivery(country: string, weight: number, urgent: boolean): number {
+    const zones = new Map([
+      ['IN', 300],
+      ['NP', 600],
+    ])
+    if (weight > 10) throw Error('Too heavy')
+    const floor = zones.get(country) ?? 1400
+    const blocks = Math.ceil(weight)
+    const surcharge = blocks * 100
+    const amount = floor + surcharge
+    const fee = urgent ? 250 : 50
+    const tax = amount * 0.05
+    const charge = amount + fee + tax
+    const rounded = Math.round(charge)
+    return rounded
+  }`,
+  )
+  const review = await json(0, 'review', '--base', 'main', '--scope', 'src/ui/**')
+  expect(review.findings).toContainEqual(
+    expect.objectContaining({
+      path,
+      rule: 'review.rewrite',
+      confidence: 'potential',
+      evidence: expect.stringMatching(/normalized lines.*delivery/),
+    }),
+  )
+  expect(review.findings).toContainEqual(expect.objectContaining({ rule: 'review.out-of-scope' }))
+})
+
+it('C · links a renamed copy to the existing business function', async () => {
+  checkout()
+  put(
+    'src/orders/estimate.ts',
+    get(orders).replace('quote', 'estimate').replaceAll('subtotal', 'amount').replace('0.9', '0.8'),
+  )
+  const report = await json(0, 'review')
+  expect(report.findings).toMatchObject([
+    {
+      path: 'src/orders/estimate.ts',
+      line: 3,
+      rule: 'duplication.near',
+      evidence: expect.stringContaining(orders + ':3'),
+    },
+  ])
+})
+
+it('D · gives a fresh agent focused instructions, decision evidence and existing code', async () => {
+  checkout()
+  const { text } = await cli('context', '--changes', '--focus', ui)
+  for (const term of [
+    'Calculate quotes',
+    '0001-pricing.md',
+    'Keep persistence out',
+    'Orders team',
+    'Temporary legacy',
+    'integer cents',
+    'codeguard check',
+    'Add a member discount',
+    orders + ':3',
+    'Preserve',
+  ])
+    expect(text).toContain(term)
+})
+
+it('E · accepts a small scoped edit without noisy signals', async () => {
+  checkout()
+  put(ui, get(ui).replace('false', 'true'))
+  const result = await json(
+    0,
+    'review',
+    '--scope',
+    ui,
+    '--scope',
+    'tests/**',
+    '--trusted-base',
+    'main',
+  )
+  expect(result.findings).toEqual([])
+  expect(result.checks).toContainEqual(expect.objectContaining({ id: 'policy', status: 'passed' }))
+  expect((await json(0, 'check')).findings).toEqual([])
+})
+
+it('F · applies the prior policy even when the change disables checks, excludes source or deletes policy', async () => {
+  checkout()
+  const original = get(configFile)
+  put(ui, violation)
+  put(
+    configFile,
+    JSON.stringify({ version: 1, exclude: ['src/**'], checks: { boundaries: false } }),
+  )
+  git('add', '.')
+  put(configFile, original)
+  const staged = await json(1, 'review', '--staged')
+  for (const rule of ['policy.changed', 'architecture.forbidden-import'])
+    expect(staged.findings).toContainEqual(expect.objectContaining({ rule, severity: 'error' }))
+  unlinkSync(join(root, configFile))
+  expect((await json(1, 'check')).findings).toContainEqual(
+    expect.objectContaining({ rule: 'policy.changed' }),
+  )
+  put(configFile, '{"version":1}')
+  baseline()
+  const report = await json(1, 'review', '--trusted-base', 'HEAD~1')
+  expect(report.summary.error).toBe(2)
+  expect(report.checks[0].detail).toContain('Trusted revision')
+})
+
+it('fails closed when trusted policy is unavailable and rejects unsafe combinations', async () => {
+  put('a.ts', 'export {}')
+  baseline()
+  expect((await json(3, 'review', '--trusted-base', 'HEAD')).error).toContain('unavailable')
+  await json(3, 'check', '--trusted-base', 'missing')
+  await json(2, 'check', '--trusted-base', 'main', '--allow-exec')
+  await json(2, 'review', '--scope', '../outside')
+  expect((await json(0, 'check')).checks[0]).toMatchObject({ id: 'policy', status: 'skipped' })
+})
+
+it('protects signatures, catches removed exports, checks renamed paths and preserves staged contents', async () => {
+  checkout()
+  put(orders, get(orders).replace('member: boolean', 'member: string'))
+  git('add', orders)
+  put(orders, get(orders).replace('export function quote', 'function quote'))
+  const result = await json(1, 'review', '--staged')
+  expect(result.findings).toContainEqual(
+    expect.objectContaining({ rule: 'contracts.changed', path: orders, line: 3 }),
+  )
+  const edited = await json(1, 'review')
+  for (const rule of ['contracts.missing', 'review.removed-export'])
+    expect(edited.findings).toContainEqual(expect.objectContaining({ rule }))
+  git('mv', 'src/orders/delivery.ts', 'src/db/delivery.ts')
+  const moved = await json(1, 'review', '--staged', '--scope', 'src/db/**', '--scope', orders)
+  for (const rule of ['review.recreated', 'review.protected-module', 'review.out-of-scope'])
+    expect(moved.findings).toContainEqual(expect.objectContaining({ rule }))
+})
+
+it('offers a read-only first scan without JSON setup, then previews findings in init', async () => {
+  put(ui, violation)
+  put('src/db/prices.ts', 'export const prices=[]')
+  put('src/all.ts', "import './more.js'")
+  put('src/more.ts', "import './all.js'")
+  const before = git('status', '--porcelain', '-uall')
+  const result = await cli('check')
+  expect(result.code).toBe(0)
+  expect(result.text).toContain('architecture.direct-storage')
+  expect(result.text).toContain('cycles.dependency')
+  expect(result.text).toContain('codeguard init')
+  expect(git('status', '--porcelain', '-uall')).toBe(before)
+  const init = await json(0, 'init', '--dry-run')
+  expect(init.findings).toHaveLength(2)
+})
+
+it('keeps review static and blocks all integrations when policy changes, even with explicit execution', async () => {
+  const config = {
+    version: 1,
+    checks: { documentation: false },
+    commands: [
+      {
+        id: 'test',
+        executable: 'node',
+        args: ['-e', 'require("fs").writeFileSync("unexpected","1")'],
+      },
+    ],
+    security: { gitleaks: true },
+  }
+  put(configFile, JSON.stringify(config))
+  baseline()
+  const reviewed = await json(0, 'review', '--trusted-base', 'main')
+  put(configFile, JSON.stringify({ ...config, commands: [] }))
+  const blocked = await json(1, 'check', '--allow-exec')
+  for (const report of [reviewed, blocked]) {
+    for (const id of ['command.test', 'security.gitleaks'])
+      expect(report.checks).toContainEqual(expect.objectContaining({ id, status: 'skipped' }))
+  }
+  expect(existsSync(join(root, 'unexpected'))).toBe(false)
 })

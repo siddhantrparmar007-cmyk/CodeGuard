@@ -1,7 +1,7 @@
 {
   "name": "codeguard",
-  "version": "0.2.0",
-  "description": "Map multi-language repositories and check architectural boundaries across AI coding sessions.",
+  "version": "0.3.0",
+  "description": "Keep AI coding agents aligned across sessions with local architecture checks, duplicate detection and Git review for risky rewrites.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,6 +14,9 @@
   "files": [
     "dist",
     "docs",
+    "assets/checkout.gif",
+    "examples/checkout",
+    "examples/ci.yml",
     "CHANGELOG.md"
   ],
   "engines": {

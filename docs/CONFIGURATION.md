@@ -4,7 +4,7 @@
 
 Place `codeguard.config.json` at the Git root. The smallest valid policy is `{"version":1}`. All other fields are optional. Unknown fields, duplicate layer names, undeclared layer references, missing exception reasons, duplicate command IDs and invalid paths fail validation. Validation errors identify the field. Use JSON without comments.
 
-By default, `check` can inspect an uninitialized repository using static defaults. In CI use `check --require-config` to exit with code 2 if the policy file is missing.
+`check` can inspect a project before initialization. `check --require-config` exits 2 if no policy is available. For CI, use `review --trusted-base <approved-sha>` with a trusted build. See [approval and bootstrap](decisions/0004-policy-comparison.md).
 
 ```json
 {
@@ -33,12 +33,14 @@ By default, `check` can inspect an uninitialized repository using static default
     "boundaries": true,
     "resolution": true,
     "duplication": true,
+    "cycles": true,
+    "maxComplexity": 15,
     "unusedExports": false,
     "documentation": true
   },
   "report": { "failOn": "error", "format": "text" },
   "commands": [],
-  "security": { "npmAudit": false },
+  "security": { "npmAudit": false, "gitleaks": false },
   "agents": ["codex"]
 }
 ```
@@ -53,13 +55,27 @@ By default, `check` can inspect an uninitialized repository using static default
 | `architecture.links`      | Up to 1,000 declared pairs of exact paths with `from`, `to` and a 1–300 character `reason`. Both endpoints must be in scope. See [language coverage](LANGUAGES.md).                                                                             |
 | `architecture.aliases`    | JS/TS only. Exact mapping or one trailing `*` on both sides. Exact wins, then longest prefix. Targets start at the Git root.                                                                                                                    |
 | `architecture.exceptions` | At most 500 exact source and resolved target pairs with a 1–300 character reason. The edge remains visible in the graph.                                                                                                                        |
-| `checks`                  | Boolean controls with defaults shown above. Syntax and unreadable-file diagnostics remain visible. Documentation comparison requires initialization.                                                                                            |
+| `checks`                  | Boolean switches and the numeric complexity limit use the defaults above. Syntax and unreadable-file diagnostics remain visible. Documentation comparison requires initialization.                                                              |
 | `report`                  | `failOn` accepts `error`, `warning` or `info`. Default `error`. `format` accepts `text` or `json` for check and review. An explicit CLI format takes priority.                                                                                  |
 | `commands`                | Up to 20 command objects. See below.                                                                                                                                                                                                            |
 | `security.npmAudit`       | Default false. Requires explicit execution permission and an npm lockfile.                                                                                                                                                                      |
 | `agents`                  | Up to five identifiers from `codex`, `claude`, `gemini`, `cursor` and `copilot`. Defaults to `["codex"]`. An empty list keeps shared Markdown only. `init --agents` overrides the selection for that invocation.                                |
 
 Use forward slashes and case-sensitive repository-relative paths without `./`, `..`, drive letters or `.git` segments. Paths in the policy are at most 256 characters. Patterns use [Node's POSIX glob matcher](https://nodejs.org/api/path.html#pathmatchesglobpath-pattern). Use `*` within a segment, `**` for recursive matching and `?` for a single character. Specify dot-prefixed paths explicitly. Braces, brackets, negation, parentheses and more than 16 stars are rejected. Layer and command IDs use up to 64 ASCII letters, digits, underscores, hyphens or dots, with no leading dot.
+
+## Team rules and scope
+
+See [the checkout policy](../examples/checkout/codeguard.config.json) for an executable example. The following fields are optional.
+
+- `allowImportsFrom` on a layer allows its own files and paths matching at least one listed layer. An empty list allows only internal imports. Unclassified local targets fail an active allowlist. Explicit prohibitions win. Every matching source layer must allow the edge. These checks apply to resolved local edges and declared links.
+- `publicFiles` lists repository-relative globs for paths other layers may import. An internal file remains private even if a caller can import the layer. `architecture.exceptions` bypasses an exact file pair. `checks.boundaries` controls these dependency rules and the path-based UI/storage hint.
+- `owner` and `responsibility` describe each layer. `protected: true` requests owner review on edits and moves. It cannot authenticate the author.
+- `architecture.contracts` takes up to 100 objects with an exact JS/TS `path` and `exports` containing 1–100 explicit names, including `default`. Missing or unverifiable declarations are errors. With a baseline, a changed protected signature is an error too. Contract checks operate independently of the boundary switch.
+- `guidance.conventions` and `guidance.verification` are arrays of up to 12 short text lines each. Use simple prose and commands such as `pnpm verify`. Context applies the prose safety filter and never executes these entries. Include a short paragraph under `## Current work` in `docs/PROGRESS.md`.
+- `checks.cycles` enables JS/TS cycle reports. `checks.maxComplexity` sets a changed-function warning threshold from 1 to 1,000. Set it to 0 to disable. `checks.duplication` controls exact and structural comparison. See [heuristics](LIMITATIONS.md).
+- `security.gitleaks` enables the optional directory scanner. Both security adapters default to false.
+
+`review --scope 'src/ui/**' --scope 'tests/**'` marks other changed paths for review. Use actual paths or up to 100 quoted globs. Both ends of a rename count. The flag never excludes files from policy checks. `review --staged` compares the index against HEAD. `review --base main` and `review --trusted-base <sha>` compare the worktree directly to that revision, including non-ignored untracked files. Choose one comparison mode.
 
 ## Approved commands
 
@@ -72,11 +88,13 @@ Add an array like the following under `commands` after inspecting the executable
     "executable": "node",
     "args": ["node_modules/typescript/bin/tsc", "--noEmit"],
     "timeoutMs": 60000
-  }
+  },
+  { "id": "lint", "executable": "node", "args": ["node_modules/eslint/bin/eslint.js", "src"] },
+  { "id": "tests", "executable": "node", "args": ["--test"] }
 ]
 ```
 
-Only `codeguard check --allow-exec` runs configured commands and the enabled audit. The flag authorizes **every configured integration** for this invocation. No scanner is installed by CodeGuard. See [execution risks](SECURITY.md) before enabling it.
+Only `codeguard check --allow-exec` runs configured commands and enabled scanners. The flag authorizes **every configured integration** for this invocation. A pending policy change suppresses execution. `--trusted-base` cannot be combined with execution. No scanner is installed by CodeGuard. See [execution risks](SECURITY.md) before enabling it.
 
 ## Reports
 

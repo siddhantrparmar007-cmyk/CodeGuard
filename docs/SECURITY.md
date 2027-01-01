@@ -10,13 +10,19 @@ Repository reads reject traversal, symlink components, non-regular files, binary
 
 ## Explicit external execution
 
-`check --allow-exec` authorizes **all configured commands and the enabled npm audit**. Review the current policy, lockfiles, executable paths, scripts, environment, npm configuration and registry first. Never enable it automatically for untrusted pull requests.
+`check --allow-exec` authorizes **all configured commands and enabled scanners**. Review the current policy, lockfiles, executable paths, scripts, environment, npm configuration and registry first. Never enable it automatically for untrusted pull requests. Pending changes to an existing policy suppress integrations. A new repository without baseline policy can still configure executables. Read its files before granting permission.
 
 Commands run sequentially in the Git root with inherited environment, literal argument arrays and no implicit shell. A configured executable can start a shell, write outside the repository, use credentials or contact remote systems. There is no sandbox. Timeouts target the direct child. Output is capped at 2 MiB per stream and raw tool output is kept out of reports. Use native executables or `node` with a script path on Windows. The npm adapter uses the CLI bundled beside Node on Windows.
 
 The opt-in adapter runs `npm audit --prefix=. --json --package-lock-only --ignore-scripts --audit-level=info` with a 60-second limit. It requires regular `package.json` and either `npm-shrinkwrap.json` or `package-lock.json` files at the root. It accepts npm audit report v2. High or critical counts produce an error. Lower severity counts produce a warning. Missing tools, malformed output and network failures leave the check unavailable or failed.
 
 npm can send dependency names, versions, the dependency tree and environment metadata to the configured registry. Local npm configuration affects registry selection and omitted dependencies. See the [npm audit documentation](https://docs.npmjs.com/cli/v11/commands/npm-audit/) and [npm configuration reference](https://docs.npmjs.com/cli/v11/using-npm/config/). This adapter does not audit pnpm or Yarn locks, scan for secrets or fix packages.
+
+`security.gitleaks` opts into a [Gitleaks](https://github.com/gitleaks/gitleaks#usage) directory scan. Install a trusted native binary on PATH with support for `dir --no-banner --redact=100 --exit-code=42 --ignore-gitleaks-allow`. The adapter starts from the Node executable directory with an absolute target and a 60-second timeout. It reports a potential secret on exit 42 and passes on zero. Other exits fail and a missing executable is unavailable. Raw output is suppressed. This scan can read ignored and untracked content beyond CodeGuard's source filters. Review the scanner environment, exclusions and configuration. Git history is outside this scan.
+
+## Trusted checks
+
+Use a trusted Node installation and a pinned CodeGuard build outside the candidate repository. Supply the exact approved commit independently of the checkout. Protect workflow definitions, dependency locks, base selection and approval permissions. See [ADR 4](decisions/0004-policy-comparison.md). The first package download may contact a registry. For offline or untrusted worktrees, run an already installed CLI by absolute path. Avoid resolving tools through a candidate's npm settings or local binaries.
 
 ## Handling reports
 

@@ -1,4 +1,4 @@
-<!-- CodeGuard map v1 ab5b86e1b706c1725986ed80f194238e6142268ae5b344e6f84a046ccf300a7c -->
+<!-- CodeGuard map v1 6c47f7da4081dbb0a52e6873f512d88bfece4828e562177dd4d52d37616a2174 -->
 
 # Architecture map
 
@@ -10,16 +10,16 @@ Record design intent in `docs/ARCHITECTURE.md` and decisions in `docs/decisions/
 Directory (file count) → other directories it imports · representative source.
 Only resolved imports appear. A dash means no cross-directory imports were resolved.
 
-- `src/analyzers` (8) → `src/config`, `src/core` · see `src/analyzers/index.ts` · TypeScript
+- `src/analyzers` (11) → `src/config`, `src/core` · see `src/analyzers/index.ts` · TypeScript
 - `src` (1) → `src/cli` · see `src/cli.ts` · TypeScript
-- `src/cli` (2) → `src/analyzers`, `src/config`, `src/core`, `src/git`, `src/integrations`, `src/project`, `src/reporting` · see `src/cli/options.ts` · TypeScript
+- `src/cli` (4) → `src/analyzers`, `src/config`, `src/core`, `src/git`, `src/integrations`, `src/project`, `src/reporting` · see `src/cli/options.ts` · TypeScript
 - `src/config` (1) → `src/core` · see `src/config/index.ts` · TypeScript
 - `src/core` (5) → — · see `src/core/files.ts` · TypeScript
 - `src/git` (3) → `src/core` · see `src/git/index.ts` · TypeScript
 - `src/integrations` (1) → `src/config`, `src/core` · see `src/integrations/index.ts` · TypeScript
 - `src/project` (4) → `src/config`, `src/core` · see `src/project/context.ts` · TypeScript
 - `src/reporting` (1) → `src/config`, `src/core` · see `src/reporting/report.ts` · TypeScript
-- `tests` (10) → `src/analyzers`, `src/cli`, `src/config`, `src/core`, `src/git`, `src/integrations`, `src/project`, `src/reporting` · see `tests/integration/cli.test.ts` · TypeScript
+- `tests` (11) → `src/analyzers`, `src/cli`, `src/config`, `src/core`, `src/git`, `src/integrations`, `src/project`, `src/reporting` · see `tests/integration/cli.test.ts` · TypeScript
 
 ## Declared in `codeguard.config.json`
 
@@ -36,4 +36,4 @@ Boundary checks — enabled
 - `project (src/project/**) — cannot import cli, analyzers, git, integrations, reporting`
 - `reporting (src/reporting/**) — cannot import cli, analyzers, git, integrations, project`
 
-<!-- Module summary 474f80820d7636b67d3380614882a2eed9d5b64fbc6409907a52e08a42365e4e -->
+<!-- Module summary a9a3f22f253fa7666e43b90111452141ca8fb66f1e85c62fc0712cfec210be7d -->

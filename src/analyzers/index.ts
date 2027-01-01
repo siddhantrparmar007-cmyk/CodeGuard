@@ -6,6 +6,9 @@ import type { Inventory } from './dependencies.js'
 import { parseDependencies } from './tree.js'
 import { resolveImport } from './resolution.js'
 import { parseSource } from './syntax.js'
+import { checkContracts } from './contracts.js'
+import { reviewSource } from './changes.js'
+import { findCycles } from './quality.js'
 
 type Edge = Graph['edges'][number]
 
@@ -17,6 +20,20 @@ const gaps = {
   unresolved: 'No file matches this local module reference in the Git snapshot.',
   outside: 'The module reference points outside the repository.',
   excluded: 'The target is excluded or has an unsupported file type.',
+}
+
+function looksLikeStorageAccess(
+  from: string,
+  to: string,
+  sources: Config['architecture']['layers'],
+  targets: Config['architecture']['layers'],
+) {
+  return (
+    !sources.some((l) => l.forbidImportsFrom.length || l.allowImportsFrom) &&
+    !targets.some((l) => l.publicFiles) &&
+    /(^|\/)(ui|components|views|frontend)\/|\.tsx$|\.jsx$/i.test(from) &&
+    /(^|\/)(database|db|persistence|prisma)(\/|\.)/i.test(to)
+  )
 }
 
 function boundaryCheck(
@@ -31,7 +48,11 @@ function boundaryCheck(
     ]),
   )
   const active = new Set(
-    layers.flatMap((l) => (l.forbidImportsFrom.length ? [l.name, ...l.forbidImportsFrom] : [])),
+    layers.flatMap((l) =>
+      l.forbidImportsFrom.length || l.allowImportsFrom || l.publicFiles || l.protected
+        ? [l.name, ...l.forbidImportsFrom, ...(l.allowImportsFrom ?? [])]
+        : [],
+    ),
   )
   for (const matches of memberships.values()) for (const layer of matches) active.delete(layer.name)
   for (const name of active)
@@ -40,31 +61,64 @@ function boundaryCheck(
       path: CONFIG_FILE,
       severity: 'warning',
       confidence: 'confirmed',
-      evidence: 'Layer "' + name + '" participates in a prohibition but matches no selected files.',
+      evidence: 'Layer "' + name + '" participates in a rule but matches no selected files.',
       explanation: 'A moved directory or stale pattern could leave this boundary unenforced.',
       suggestion: 'Compare layer patterns with the live map and check source filters.',
     })
   return ({ from, to, line, declared }: Edge) => {
     if (exceptions.some((rule) => rule.from === from && rule.to === to)) return
-    for (const source of memberships.get(from) ?? []) {
-      for (const target of memberships.get(to) ?? []) {
-        if (!source.forbidImportsFrom.includes(target.name)) continue
-        findings.push({
-          rule: 'architecture.forbidden-import',
-          path: declared ? CONFIG_FILE : from,
-          line: declared ? undefined : line,
-          severity: 'error',
-          confidence: 'confirmed',
-          evidence: declared
-            ? `Declared dependency from ${from} to ${to}.`
-            : `${from} imports ${to}.`,
-          explanation: `Layer "${source.name}" forbids imports from "${target.name}".`,
-          suggestion: 'Use an allowed interface, or document and review a specific exception.',
-        })
-        // Overlapping patterns can match many layer pairs. Report the first
-        // violated rule for this dependency rather than a cross-product.
-        return
-      }
+    const sources = memberships.get(from) ?? []
+    const targets = memberships.get(to) ?? []
+    if (!declared && looksLikeStorageAccess(from, to, sources, targets)) {
+      findings.push({
+        rule: 'architecture.direct-storage',
+        path: from,
+        line,
+        severity: 'warning',
+        confidence: 'potential',
+        evidence: `${from} imports ${to}.`,
+        explanation:
+          'These paths suggest a screen talks directly to storage. File names alone cannot establish a boundary.',
+        suggestion: 'Look for an existing service or API before adding database access to the UI.',
+      })
+    }
+    function violation(explanation: string, rule = 'architecture.forbidden-import') {
+      findings.push({
+        rule,
+        path: declared ? CONFIG_FILE : from,
+        line: declared ? undefined : line,
+        severity: 'error',
+        confidence: 'confirmed',
+        evidence: declared
+          ? `Declared dependency from ${from} to ${to}.`
+          : `${from} imports ${to}.`,
+        explanation,
+        suggestion: 'Use an allowed interface, or document and review a specific exception.',
+      })
+    }
+    for (const source of sources) {
+      const denied = targets.find((target) => source.forbidImportsFrom.includes(target.name))
+      if (denied) return violation(`Layer "${source.name}" forbids imports from "${denied.name}".`)
+      if (
+        source.allowImportsFrom &&
+        !targets.some(
+          (target) => target === source || source.allowImportsFrom?.includes(target.name),
+        )
+      )
+        return violation(
+          `Layer "${source.name}" only allows internal imports and these layers — ${source.allowImportsFrom.join(', ') || 'none'}.`,
+        )
+    }
+    for (const target of targets) {
+      if (
+        target.publicFiles &&
+        !sources.includes(target) &&
+        !target.publicFiles.some((p) => posix.matchesGlob(to, p))
+      )
+        return violation(
+          `External callers of "${target.name}" must use ${target.publicFiles.join(', ')}.`,
+          'architecture.private-import',
+        )
     }
   }
 }
@@ -80,6 +134,8 @@ export async function analyze(
   read: Reader,
   config: Config,
   changed?: ReadonlySet<string>,
+  baseline?: Reader,
+  previous?: Reader,
 ): Promise<Graph> {
   const { architecture, checks, include, exclude } = config
   const inventory = new Set(paths)
@@ -122,7 +178,9 @@ export async function analyze(
       })
   }
   const seen = new Map<string, { path: string; line: number }>()
+  const structures = new Map<string, { path: string; line: number }>()
   const declarations = new Map<string, ReturnType<typeof parseSource>['declarations']>()
+  const implementations: NonNullable<Graph['implementations']> = []
   const consumers = new Map<string, Set<string> | null>()
 
   function gap(path: string, reason: keyof typeof gaps, line?: number) {
@@ -141,18 +199,25 @@ export async function analyze(
     })
   }
 
-  function compareBodies(from: string, bodies: { line: number; hash: string }[], method: string) {
-    for (const { hash, line } of bodies) {
-      const match = seen.get(hash)
-      if (!match) seen.set(hash, { path: from, line })
-      else if (!changed || changed.has(from)) {
+  function compareBodies(
+    from: string,
+    bodies: { line: number; hash: string; structure?: string }[],
+    method: string,
+  ) {
+    for (const { hash, line, structure } of bodies) {
+      const exact = seen.get(hash)
+      const similar = structure && structures.get(structure)
+      const match = exact || similar
+      if (!exact) seen.set(hash, { path: from, line })
+      if (structure && !similar) structures.set(structure, { path: from, line })
+      if (match && (!changed || changed.has(from))) {
         findings.push({
-          rule: 'duplication.function',
+          rule: exact ? 'duplication.function' : 'duplication.near',
           path: from,
           line,
           severity: 'warning',
           confidence: 'potential',
-          evidence: `Function body matches ${match.path}:${match.line} ${method}.`,
+          evidence: `Function body matches ${match.path}:${match.line} ${exact ? method : 'after normalizing identifiers and literal values'}.`,
           explanation: 'These implementations could drift independently.',
           suggestion:
             'Compare their responsibilities and tests before deciding whether to reuse one.',
@@ -202,7 +267,7 @@ export async function analyze(
         }
         continue
       }
-      parsed = parseSource(from, text, checks.duplication)
+      parsed = parseSource(from, text, checks.duplication, !!changed?.has(from))
     } catch (error) {
       if (!(error instanceof RangeError)) throw error
       gap(from, 'complexity')
@@ -231,6 +296,10 @@ export async function analyze(
       }
     }
     if (parsed.errorLine) continue
+    for (const entry of parsed.declarations.slice(0, 5))
+      implementations.push({ path: from, ...entry })
+    if (previous && changed?.has(from))
+      findings.push(...reviewSource(from, parsed, previous, checks.maxComplexity))
     if (checks.unusedExports && !likelyEntry(from)) declarations.set(from, parsed.declarations)
     compareBodies(from, parsed.bodies, 'after printing without comments')
   }
@@ -266,5 +335,17 @@ export async function analyze(
       })
     }
   }
-  return { files, edges, findings }
+  if (previous && changed)
+    for (const path of changed) {
+      if (
+        !inventory.has(path) &&
+        (language(path) === 'JavaScript' || language(path) === 'TypeScript') &&
+        include.some((p) => posix.matchesGlob(path, p)) &&
+        !exclude.some((p) => posix.matchesGlob(path, p))
+      )
+        findings.push(...reviewSource(path, undefined, previous, checks.maxComplexity))
+    }
+  findings.push(...checkContracts(config, sources, read, baseline))
+  if (checks.cycles) findings.push(...findCycles(edges, changed))
+  return { files, edges, findings, implementations }
 }

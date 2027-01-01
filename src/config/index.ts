@@ -13,11 +13,27 @@ const pattern = path.refine(
   (v) => !/[[\]{}()!]/.test(v) && v.split('*').length <= 17,
   'Use only simple * ** and ? globs',
 )
-const patterns = z.array(pattern).min(1).max(100)
+export const patterns = z.array(pattern).min(1).max(100)
+const description = z.string().trim().min(1).max(200)
 const layer = z.strictObject({
   name,
   patterns,
+  owner: description.optional(),
+  responsibility: description.optional(),
+  protected: z.boolean().default(false),
+  publicFiles: patterns.optional(),
+  allowImportsFrom: z.array(name).max(100).optional(),
   forbidImportsFrom: z.array(name).max(100).default([]),
+})
+const contract = z.strictObject({
+  path: path.refine(
+    (file) => !/[*?]/.test(file) && /\.[cm]?[jt]sx?$/i.test(file),
+    'Expected a JS/TS file',
+  ),
+  exports: z
+    .array(z.string().regex(/^[\w$]+$/))
+    .min(1)
+    .max(100),
 })
 const alias = path.refine(
   (v) => /^[^*?]+\*?$/.test(v),
@@ -27,6 +43,7 @@ const relation = z.strictObject({ from: path, to: path, reason: z.string().trim(
 const architecture = z
   .strictObject({
     layers: z.array(layer).max(100).default([]),
+    contracts: z.array(contract).max(100).default([]),
     links: z.array(relation).max(1000).default([]),
     aliases: z.record(alias, alias).default({}),
     exceptions: z.array(relation).max(500).default([]),
@@ -35,16 +52,18 @@ const architecture = z
     const names = new Set(layers.map((l) => l.name))
     if (names.size !== layers.length)
       ctx.addIssue({ code: 'custom', path: ['layers'], message: 'Layer names must be unique' })
-    layers.forEach((l, i) =>
-      l.forbidImportsFrom.forEach((target, j) => {
-        if (!names.has(target))
-          ctx.addIssue({
-            code: 'custom',
-            path: ['layers', i, 'forbidImportsFrom', j],
-            message: 'Unknown target layer',
-          })
-      }),
-    )
+    layers.forEach((l, i) => {
+      for (const key of ['forbidImportsFrom', 'allowImportsFrom'] as const) {
+        l[key]?.forEach((target, j) => {
+          if (!names.has(target))
+            ctx.addIssue({
+              code: 'custom',
+              path: ['layers', i, key, j],
+              message: 'Unknown target layer',
+            })
+        })
+      }
+    })
     for (const [key, value] of Object.entries(aliases)) {
       if (key.endsWith('*') !== value.endsWith('*'))
         ctx.addIssue({
@@ -93,11 +112,19 @@ const schema = z.strictObject({
       '**/obj/**',
     ]),
   architecture: architecture.prefault({}),
+  guidance: z
+    .strictObject({
+      conventions: z.array(description).max(12).default([]),
+      verification: z.array(description).max(12).default([]),
+    })
+    .prefault({}),
   checks: z
     .strictObject({
       boundaries: z.boolean().default(true),
       resolution: z.boolean().default(true),
       duplication: z.boolean().default(true),
+      cycles: z.boolean().default(true),
+      maxComplexity: z.number().int().min(0).max(1000).default(15),
       unusedExports: z.boolean().default(false),
       documentation: z.boolean().default(true),
     })
@@ -110,7 +137,9 @@ const schema = z.strictObject({
       (list) => new Set(list.map((c) => c.id)).size === list.length,
       'Command IDs must be unique',
     ),
-  security: z.strictObject({ npmAudit: z.boolean().default(false) }).prefault({}),
+  security: z
+    .strictObject({ npmAudit: z.boolean().default(false), gitleaks: z.boolean().default(false) })
+    .prefault({}),
   report: z
     .strictObject({
       failOn: z.enum(['error', 'warning', 'info']).default('error'),

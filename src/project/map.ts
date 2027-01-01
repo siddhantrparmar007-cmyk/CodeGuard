@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Config } from '../config/index.js'
-import { quote } from '../core/text.js'
+import { prose, quote } from '../core/text.js'
 import { language, supportsImports } from '../core/languages.js'
 import type { Finding, Graph } from '../core/types.js'
 
@@ -70,15 +70,29 @@ export type Modules = ReturnType<typeof summarize>
 
 export function enforcement(config: Config) {
   if (!config.checks.boundaries) return 'disabled'
-  return config.architecture.layers.some((layer) => layer.forbidImportsFrom.length)
+  return config.architecture.layers.some(
+    (layer) => layer.forbidImportsFrom.length || layer.allowImportsFrom || layer.publicFiles,
+  )
     ? 'enabled'
     : 'no prohibitions'
 }
 
 export function layerRules(config: Config) {
-  return config.architecture.layers.map(
-    (layer) =>
-      `${layer.name} (${layer.patterns.join(', ')}) — ${layer.forbidImportsFrom.length ? 'cannot import ' + layer.forbidImportsFrom.join(', ') : 'no forbidden imports'}`,
+  return config.architecture.layers.map((layer) =>
+    [
+      `${layer.name} (${layer.patterns.join(', ')})`,
+      layer.forbidImportsFrom.length
+        ? 'cannot import ' + layer.forbidImportsFrom.join(', ')
+        : !layer.allowImportsFrom && 'no forbidden imports',
+      layer.allowImportsFrom &&
+        'allows internal and ' + (layer.allowImportsFrom.join(', ') || 'no other layers'),
+      layer.publicFiles && 'public files ' + layer.publicFiles.join(', '),
+      layer.protected && 'protected',
+      prose(layer.owner) && 'owner ' + prose(layer.owner),
+      prose(layer.responsibility),
+    ]
+      .filter(Boolean)
+      .join(' — '),
   )
 }
 
@@ -140,6 +154,9 @@ export function renderMap(modules: Modules, config: Config) {
     'Boundary checks — ' + enforcement(config),
     '',
     ...layerRules(config).map((rule) => '- ' + quote(rule)),
+    ...config.architecture.contracts.map(
+      (c) => '- Protected exports ' + quote(c.path) + ' — ' + c.exports.map(quote).join(', '),
+    ),
     ...(config.architecture.layers.length ? [] : ['No layers configured.']),
     ...Object.entries(config.architecture.aliases).map(
       ([from, to]) => `- Alias ${quote(from)} → ${quote(to)}`,
