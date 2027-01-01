@@ -2,11 +2,11 @@
 
 ## Current work
 
-CodeGuard 0.3.0 adds a zero-config first scan, architectural policy comparison and Git review for AI-assisted development.
+CodeGuard 0.3.1 packages the CLI for npm as codeguard-dev. The executable remains codeguard. The README includes setup, context and review in a single copyable agent prompt.
 
-The previous source baseline is `125c858`. Download the CLI from [GitHub Releases](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0).
+Run `npx codeguard-dev check` for a read-only scan or `npx codeguard-dev init` to create the map and agent guidance. The earlier [GitHub release](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) remains available.
 
-The [agent prompt](../README.md#give-this-to-your-coding-agent) now combines setup, context and review in one copyable block. Verified that `npx` resolves the published GitHub tarball directly and that setup creates all five agent adapters in a disposable Git project.
+Verified that `npx` resolves the package binary, generates all five agent adapters and runs `context --changes`, `check` and `review` on a disposable five-file Git project. The updated CI example uses the npm-installed binary in a trusted checkout.
 
 ## Completed phases
 
@@ -41,4 +41,4 @@ The initial worktree review exited 1 under the warning threshold. Its three warn
 
 Read [architecture](ARCHITECTURE.md), [ADR 2](decisions/0002-architecture-memory.md) and [ADR 4](decisions/0004-policy-comparison.md). Check Git status, rebuild, run `pnpm codeguard context --changes` and verify with `pnpm verify`. Review pending signals before release. Keep inferred structure separate from approved policy.
 
-The first Windows CI run exposed a short-path mismatch in Git worktree checks. The normalization fix passed Windows, Linux and macOS. Check [GitHub Actions](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml) for the current commit. Live registry testing of the npm adapter remains pending. See [limitations](LIMITATIONS.md) before extending import resolution. No npm package has been published by this project.
+The first Windows CI run exposed a short-path mismatch in Git worktree checks. The normalization fix passed Windows, Linux and macOS. Check [GitHub Actions](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml) for the current commit. Live registry testing of the npm audit adapter remains pending. See [limitations](LIMITATIONS.md) before extending import resolution.

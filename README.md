@@ -13,12 +13,16 @@
 Run a read-only scan from a trusted Git project. No configuration or build step required.
 
 ```sh
-npx --yes --ignore-scripts https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/download/v0.3.0/codeguard-0.3.0.tgz check
+npx codeguard-dev check
 ```
 
-This downloads the [v0.3.0 GitHub release](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) and its dependencies. Use Node.js 22.20+ on the 22 line, 24.8+ on the 24 line, or 26+.
+To save the project map and set up your agent, run
 
-Replace `check` with `init --dry-run` to preview the project map and agent instructions. For the other examples below, replace `check` with the arguments shown after `codeguard`.
+```sh
+npx codeguard-dev init
+```
+
+Use `init --dry-run` to preview all writes. The [npm package](https://www.npmjs.com/package/codeguard-dev) requires Git and Node.js 22.20+ on the 22 line, 24.8+ on the 24 line, or 26+. The examples use `codeguard` for the installed CLI. With npx, replace it with `npx codeguard-dev`.
 
 <details>
 <summary>Build the local package from this source tree</summary>
@@ -40,23 +44,19 @@ For repeated use, install the tarball that `pnpm pack` prints with `npm install 
 Copy this block into your coding agent. Remove any agents you don't use from the setup command. Initialization preserves existing files.
 
 ```text
-Use CodeGuard in this Git project. For every command below, replace
-"codeguard" with this exact command so you use the pinned GitHub release
-  npx --yes --ignore-scripts https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/download/v0.3.0/codeguard-0.3.0.tgz
-
-If CodeGuard hasn't been set up yet, run
-  codeguard init --agents codex,claude,gemini,cursor,copilot
+Use CodeGuard in this Git project. If it hasn't been set up yet, run
+  npx codeguard-dev init --agents codex,claude,gemini,cursor,copilot
 
 Before editing, run
-  codeguard context --changes
+  npx codeguard-dev context --changes
 
 Read the relevant decisions and contracts. Find the existing implementation
 and reuse it where possible. Keep the change focused. Ask before changing
 architecture rules or public interfaces.
 
 After editing, run the relevant tests and both checks
-  codeguard check
-  codeguard review
+  npx codeguard-dev check
+  npx codeguard-dev review
 
 Tell me what changed, which tests passed, what you skipped and which
 warnings need my attention.

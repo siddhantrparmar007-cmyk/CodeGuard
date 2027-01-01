@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 · npm installation and agent setup
+
+- Install and run CodeGuard with `npx codeguard-dev check` or `npx codeguard-dev init`. Existing projects can continue using the `codeguard` binary.
+- Added a single copyable setup and review prompt. Updated the CI example to use the installed executable independently of the package name.
+
 ## [0.3.0](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) · Architecture checks and Git review
 
 - Added a short read-only first scan and immediate feedback during initialization. Existing v1 settings remain valid.

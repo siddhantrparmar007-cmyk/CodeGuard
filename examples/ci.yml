@@ -1,4 +1,4 @@
-# For npm consumers with this CodeGuard tarball pinned in the protected
+# For npm consumers with CodeGuard pinned in the protected
 # branch's package-lock.json. Require this workflow independently of the PR.
 name: Review architecture and changes
 
@@ -32,4 +32,4 @@ jobs:
           persist-credentials: false
       - name: Check candidate with the approved CLI and policy
         working-directory: candidate
-        run: node "$GITHUB_WORKSPACE/trusted/node_modules/codeguard/dist/cli.js" review --trusted-base "$BASE_SHA"
+        run: node "$GITHUB_WORKSPACE/trusted/node_modules/.bin/codeguard" review --trusted-base "$BASE_SHA"

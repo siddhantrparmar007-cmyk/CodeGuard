@@ -1,8 +1,22 @@
 {
-  "name": "codeguard",
-  "version": "0.3.0",
+  "name": "codeguard-dev",
+  "version": "0.3.1",
   "description": "Keep AI coding agents aligned across sessions with local architecture checks, duplicate detection and Git review for risky rewrites.",
   "license": "MIT",
+  "homepage": "https://github.com/siddhantrparmar007-cmyk/CodeGuard#readme",
+  "bugs": {
+    "url": "https://github.com/siddhantrparmar007-cmyk/CodeGuard/issues"
+  },
+  "keywords": [
+    "architecture",
+    "ai-agents",
+    "code-review",
+    "duplicate-code",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/siddhantrparmar007-cmyk/CodeGuard.git"
