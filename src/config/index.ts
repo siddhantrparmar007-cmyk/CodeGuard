@@ -23,20 +23,13 @@ const alias = path.refine(
   (v) => /^[^*?]+\*?$/.test(v),
   'Use an exact path or one trailing wildcard',
 )
+const relation = z.strictObject({ from: path, to: path, reason: z.string().trim().min(1).max(300) })
 const architecture = z
   .strictObject({
     layers: z.array(layer).max(100).default([]),
+    links: z.array(relation).max(1000).default([]),
     aliases: z.record(alias, alias).default({}),
-    exceptions: z
-      .array(
-        z.strictObject({
-          from: path,
-          to: path,
-          reason: z.string().trim().min(1).max(300),
-        }),
-      )
-      .max(500)
-      .default([]),
+    exceptions: z.array(relation).max(500).default([]),
   })
   .superRefine(({ layers, aliases }, ctx) => {
     const names = new Set(layers.map((l) => l.name))
@@ -82,6 +75,7 @@ const schema = z.strictObject({
   version: z.literal(1),
   root: z.literal('.').default('.'),
   include: patterns.default(['**/*']),
+  mapOnly: z.array(pattern).max(100).default([]),
   exclude: z
     .array(pattern)
     .max(100)
@@ -93,6 +87,10 @@ const schema = z.strictObject({
       '**/out/**',
       '**/.next/**',
       '**/vendor/**',
+      '**/__pycache__/**',
+      '**/venv/**',
+      '**/target/**',
+      '**/obj/**',
     ]),
   architecture: architecture.prefault({}),
   checks: z

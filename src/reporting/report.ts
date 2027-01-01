@@ -1,5 +1,6 @@
 import type { Config } from '../config/index.js'
 import type { Change, Check, Finding } from '../core/types.js'
+import { coverageLabel, type Coverage } from '../core/languages.js'
 
 const weights = { error: 3, warning: 2, info: 1 }
 export function exitCode(findings: Finding[], checks: Check[], threshold: Finding['severity']) {
@@ -11,9 +12,12 @@ export function staticChecks(
   config: Config,
   findings: Finding[],
   initialized: boolean,
-  sourceCount: number,
+  languages: Coverage,
   review: boolean,
 ): Check[] {
+  const supportsJs = languages.some((l) => l.name === 'TypeScript' || l.name === 'JavaScript')
+  const jsOnly = supportsJs ? undefined : 'Available for JavaScript and TypeScript only.'
+  const hasParser = languages.some((l) => l.imports)
   const entries: [string, boolean, string?][] = [
     ['analysis', true],
     [
@@ -24,8 +28,14 @@ export function staticChecks(
         : 'No prohibited imports configured.',
     ],
     ['resolution', config.checks.resolution],
-    ['duplication', config.checks.duplication],
-    ['unusedExports', config.checks.unusedExports],
+    [
+      'duplication',
+      config.checks.duplication,
+      languages.some((l) => l.imports && l.name !== 'CSS')
+        ? undefined
+        : 'No sources with supported functions.',
+    ],
+    ['unusedExports', config.checks.unusedExports, jsOnly],
     [
       'documentation',
       config.checks.documentation,
@@ -35,12 +45,22 @@ export function staticChecks(
   if (review) entries.push(['review', true])
   return entries.map(([id, enabled, reason]) => {
     if (findings.some((f) => f.rule.startsWith(id + '.'))) return { id, status: 'findings' }
-    const noSources = !sourceCount && id !== 'documentation' && id !== 'review'
+    const noSources =
+      !hasParser &&
+      id !== 'documentation' &&
+      id !== 'review' &&
+      !(id === 'architecture' && config.architecture.links.length)
     const detail = !enabled
       ? 'Disabled by configuration.'
-      : (reason ?? (noSources ? 'No matching sources.' : undefined))
+      : (reason ?? (noSources ? 'No source files with an import parser.' : undefined))
     if (detail) return { id, status: 'skipped', detail }
-    return { id, status: 'passed' }
+    const partial =
+      languages.some((l) => !l.imports) && (id === 'architecture' || id === 'resolution')
+    return {
+      id,
+      status: 'passed',
+      ...(partial ? { detail: 'Partial coverage. Map-only files need explicit links.' } : {}),
+    }
   })
 }
 
@@ -56,6 +76,7 @@ export function makeReport(
   findings: Finding[],
   sourceCount: number,
   review?: Review,
+  languages: Coverage = [],
 ) {
   findings.sort((a, b) => {
     if (a.path !== b.path) return a.path < b.path ? -1 : 1
@@ -73,6 +94,7 @@ export function makeReport(
     schemaVersion: 1,
     timestamp: new Date().toISOString(),
     command: review ? 'review' : 'check',
+    languages,
     ...review,
     checks,
     findings,
@@ -80,7 +102,12 @@ export function makeReport(
     failOn: config.report.failOn,
     exitCode: exitCode(findings, checks, config.report.failOn),
     limitations: [
-      'Only supported JS/TS references are analyzed. Bare packages and runtime behavior require separate verification.',
+      'Static references only. External dependencies and runtime behavior require separate verification.',
+      ...(languages.some((l) => l.name !== 'TypeScript' && l.name !== 'JavaScript')
+        ? [
+            'Unused-export hints are limited to JS/TS. Map-only files and CSS have no function comparison.',
+          ]
+        : []),
       'Potential findings require human review. Skipped checks provide no assurance.',
       ...(review
         ? [
@@ -97,6 +124,7 @@ export function formatReport(report: ReturnType<typeof makeReport>) {
   const lines = [
     `CodeGuard ${report.command} · ${count(s.sources, 'source file')} · ${count(s.error, 'error')}, ${count(s.warning, 'warning')}, ${count(s.info, 'note')}`,
   ]
+  if (report.languages.length) lines.push('Source coverage · ' + coverageLabel(report.languages))
   if (report.changes) {
     lines.push(`${report.mode} · ${count(report.changes.length, 'changed path')}`)
     for (const c of report.changes)

@@ -29,6 +29,7 @@ it('detects drift even beyond the map display limits, independent of checkout li
   const config = parseConfig({ version: 1 })
   const group = {
     name: 'src',
+    languages: ['TypeScript'],
     files: 1,
     entry: 'src/a.ts',
     imports: Array.from({ length: 13 }, (_, i) => 'lib' + i),

@@ -1,7 +1,10 @@
 import { posix } from 'node:path'
 import { CONFIG_FILE, type Config } from '../config/index.js'
 import type { Finding, Graph, Reader } from '../core/types.js'
-import { isSource, resolveImport } from './resolution.js'
+import { language, supportsImports } from '../core/languages.js'
+import type { Inventory } from './dependencies.js'
+import { parseDependencies } from './tree.js'
+import { resolveImport } from './resolution.js'
 import { parseSource } from './syntax.js'
 
 type Edge = Graph['edges'][number]
@@ -9,7 +12,7 @@ type Edge = Graph['edges'][number]
 const gaps = {
   unreadable: 'The file is missing, unsafe to read, too large or not UTF-8.',
   complexity: 'The parser reached its nesting limit.',
-  syntax: 'The TypeScript parser reported invalid syntax.',
+  syntax: 'The source parser reported invalid or unsupported syntax.',
   unsupported: 'The module reference is computed or uses an unsupported path or alias.',
   unresolved: 'No file matches this local module reference in the Git snapshot.',
   outside: 'The module reference points outside the repository.',
@@ -41,18 +44,20 @@ function boundaryCheck(
       explanation: 'A moved directory or stale pattern could leave this boundary unenforced.',
       suggestion: 'Compare layer patterns with the live map and check source filters.',
     })
-  return ({ from, to, line }: Edge) => {
+  return ({ from, to, line, declared }: Edge) => {
     if (exceptions.some((rule) => rule.from === from && rule.to === to)) return
     for (const source of memberships.get(from) ?? []) {
       for (const target of memberships.get(to) ?? []) {
         if (!source.forbidImportsFrom.includes(target.name)) continue
         findings.push({
           rule: 'architecture.forbidden-import',
-          path: from,
-          line,
+          path: declared ? CONFIG_FILE : from,
+          line: declared ? undefined : line,
           severity: 'error',
           confidence: 'confirmed',
-          evidence: `${from} imports ${to}.`,
+          evidence: declared
+            ? `Declared dependency from ${from} to ${to}.`
+            : `${from} imports ${to}.`,
           explanation: `Layer "${source.name}" forbids imports from "${target.name}".`,
           suggestion: 'Use an allowed interface, or document and review a specific exception.',
         })
@@ -70,18 +75,18 @@ function likelyEntry(path: string) {
   )
 }
 
-export function analyze(
+export async function analyze(
   paths: string[],
   read: Reader,
   config: Config,
   changed?: ReadonlySet<string>,
-): Graph {
+): Promise<Graph> {
   const { architecture, checks, include, exclude } = config
   const inventory = new Set(paths)
   const files = [...inventory]
     .filter(
       (path) =>
-        isSource(path) &&
+        (language(path) || config.mapOnly.some((p) => posix.matchesGlob(path, p))) &&
         include.some((p) => posix.matchesGlob(path, p)) &&
         !exclude.some((p) => posix.matchesGlob(path, p)),
     )
@@ -90,6 +95,32 @@ export function analyze(
   const findings: Finding[] = []
   const edges: Edge[] = []
   const checkBoundary = checks.boundaries ? boundaryCheck(files, architecture, findings) : undefined
+  const byDirectory = new Map<string, string[]>()
+  for (const path of inventory) {
+    const dir = posix.dirname(path)
+    const group = byDirectory.get(dir) ?? []
+    group.push(path)
+    byDirectory.set(dir, group)
+  }
+  const snapshot: Inventory = { files: inventory, read, byDirectory }
+  const mapped = new Map<string, string[]>()
+  function connect(edge: Edge) {
+    edges.push(edge)
+    checkBoundary?.(edge)
+  }
+  for (const { from, to } of architecture.links) {
+    if (sources.has(from) && sources.has(to)) connect({ from, to, declared: true })
+    else
+      findings.push({
+        path: CONFIG_FILE,
+        rule: 'analysis.stale-link',
+        severity: 'warning',
+        confidence: 'confirmed',
+        evidence: `Declared link ${from} → ${to} has a missing or excluded endpoint.`,
+        explanation: 'Both paths must be included in the selected snapshot.',
+        suggestion: 'Check the paths, inclusion rules and mapOnly patterns.',
+      })
+  }
   const seen = new Map<string, { path: string; line: number }>()
   const declarations = new Map<string, ReturnType<typeof parseSource>['declarations']>()
   const consumers = new Map<string, Set<string> | null>()
@@ -110,11 +141,38 @@ export function analyze(
     })
   }
 
+  function compareBodies(from: string, bodies: { line: number; hash: string }[], method: string) {
+    for (const { hash, line } of bodies) {
+      const match = seen.get(hash)
+      if (!match) seen.set(hash, { path: from, line })
+      else if (!changed || changed.has(from)) {
+        findings.push({
+          rule: 'duplication.function',
+          path: from,
+          line,
+          severity: 'warning',
+          confidence: 'potential',
+          evidence: `Function body matches ${match.path}:${match.line} ${method}.`,
+          explanation: 'These implementations could drift independently.',
+          suggestion:
+            'Compare their responsibilities and tests before deciding whether to reuse one.',
+        })
+      }
+    }
+  }
   // During review prefer unchanged implementations as duplication baselines.
   const order = changed
     ? [...files.filter((p) => !changed.has(p)), ...files.filter((p) => changed.has(p))]
     : files
   for (const from of order) {
+    const lang = language(from)
+    if (!lang || !supportsImports(lang)) {
+      const label = lang ?? 'Custom'
+      const list = mapped.get(label) ?? []
+      list.push(from)
+      mapped.set(label, list)
+      continue
+    }
     const text = read(from)
     if (text === undefined) {
       gap(from, 'unreadable')
@@ -122,6 +180,28 @@ export function analyze(
     }
     let parsed
     try {
+      if (lang !== 'JavaScript' && lang !== 'TypeScript') {
+        const { dependencies, errorLine, bodies } = await parseDependencies(
+          lang,
+          from,
+          text,
+          snapshot,
+          checks.duplication,
+        )
+        if (errorLine) gap(from, 'syntax', errorLine)
+        else compareBodies(from, bodies, 'after normalizing line endings')
+        for (const ref of dependencies) {
+          if ('target' in ref && sources.has(ref.target))
+            connect({ from, to: ref.target, line: ref.line })
+          else if (checks.resolution)
+            gap(
+              from,
+              'issue' in ref ? ref.issue : inventory.has(ref.target) ? 'excluded' : 'unresolved',
+              ref.line,
+            )
+        }
+        continue
+      }
       parsed = parseSource(from, text, checks.duplication)
     } catch (error) {
       if (!(error instanceof RangeError)) throw error
@@ -137,9 +217,7 @@ export function analyze(
         if (checks.resolution) gap(from, result.kind, line)
         continue
       }
-      const edge = { from, to: result.path, line }
-      edges.push(edge)
-      checkBoundary?.(edge)
+      connect({ from, to: result.path, line })
       if (checks.unusedExports) {
         // One opaque consumer (namespace, require, barrel, dynamic import)
         // is enough to invalidate negative evidence from named imports.
@@ -154,24 +232,20 @@ export function analyze(
     }
     if (parsed.errorLine) continue
     if (checks.unusedExports && !likelyEntry(from)) declarations.set(from, parsed.declarations)
-    for (const { hash, line } of parsed.bodies) {
-      const match = seen.get(hash)
-      if (!match) seen.set(hash, { path: from, line })
-      else if (!changed || changed.has(from)) {
-        findings.push({
-          rule: 'duplication.function',
-          path: from,
-          line,
-          severity: 'warning',
-          confidence: 'potential',
-          evidence: `Function body matches ${match.path}:${match.line} after printing without comments.`,
-          explanation: 'These implementations could drift independently.',
-          suggestion:
-            'Compare their responsibilities and tests before deciding whether to reuse one.',
-        })
-      }
-    }
+    compareBodies(from, parsed.bodies, 'after printing without comments')
   }
+
+  for (const [label, paths] of mapped)
+    findings.push({
+      path: paths[0] ?? CONFIG_FILE,
+      rule: 'analysis.map-only',
+      severity: 'warning',
+      confidence: 'confirmed',
+      evidence: `${label} · ${paths.length} files mapped without automatic dependency extraction.`,
+      explanation: 'Only explicitly declared links can be checked for these sources.',
+      suggestion:
+        'Review dependencies manually, declare cross-module links or run a trusted language-specific checker.',
+    })
 
   for (const [path, exports] of declarations) {
     const used = consumers.get(path)

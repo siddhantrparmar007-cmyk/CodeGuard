@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { dirname } from 'node:path'
 import { decodeText, MAX_BYTES } from '../core/files.js'
+import { language, supportsImports } from '../core/languages.js'
 
 const maxOutput = 32 * 1024 * 1024
 
@@ -86,7 +87,10 @@ export function disableFilters(root: string): string[] {
 /** Read the captured index by object id, never by a user-controlled revision or file path. */
 export function blobReader(root: string, blobs: Map<string, string>) {
   // Batch adjacent source files to amortize process startup during staged scans.
-  const source = [...blobs.keys()].filter((path) => /\.[cm]?[jt]sx?$/i.test(path))
+  const source = [...blobs.keys()].filter((path) => {
+    const name = language(path)
+    return name && supportsImports(name)
+  })
   const positions = new Map(source.map((path, index) => [path, index]))
   let cache = new Map<string, string | undefined>()
   return (path: string): string | undefined => {

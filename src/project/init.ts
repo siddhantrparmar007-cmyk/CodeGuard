@@ -31,6 +31,8 @@ Review [the generated map](./codeguard-map.md) and run \`codeguard context\` for
 
 Review layer patterns in \`codeguard.config.json\` and set \`forbidImportsFrom\` to the layer names each layer must avoid. New projects start without invented prohibitions. Keep reasons for exceptions with the configuration.
 
+For custom file types, add \`mapOnly\` patterns. Record verified relationships across languages or services in \`architecture.links\`. Map-only files have no automatic dependency extraction.
+
 ## Decisions
 
 Document significant decisions in \`docs/decisions/\`. Include status, context, decision, alternatives and consequences. Keep historical intent separate from observed imports.

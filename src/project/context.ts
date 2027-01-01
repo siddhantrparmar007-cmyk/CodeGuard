@@ -1,5 +1,6 @@
 import { CONFIG_FILE, type Config } from '../config/index.js'
 import { prose, quote } from '../core/text.js'
+import { languageCoverage } from '../core/languages.js'
 import type { Change, Graph, Reader } from '../core/types.js'
 import {
   ARCH_FILE,
@@ -14,7 +15,8 @@ import { decisions, enabledChecks, inspectProject } from './inspect.js'
 
 function sharedFiles(graph: Graph) {
   const users = new Map<string, Set<string>>()
-  for (const { from, to } of graph.edges) {
+  for (const { from, to, declared } of graph.edges) {
+    if (declared) continue
     const callers = users.get(to) ?? new Set<string>()
     callers.add(from)
     users.set(to, callers)
@@ -63,6 +65,7 @@ export function projectContext(
       'docs/LIMITATIONS.md',
     ].filter((p) => paths.includes(p)),
     declared: {
+      links: config.architecture.links.slice(0, 15).map(({ from, to }) => ({ from, to })),
       overview: prose(
         read(ARCH_FILE)?.match(/^## +(?:System )?Overview\s*\r?\n+([^\r\n]+)/im)?.[1],
       ),
@@ -75,9 +78,10 @@ export function projectContext(
       checks: enabledChecks(config),
     },
     inferred: {
+      languages: languageCoverage(graph.files, true),
       sharedFiles: sharedFiles(graph),
       sourceCount: graph.files.length,
-      resolvedImports: graph.edges.length,
+      resolvedImports: graph.edges.filter((e) => !e.declared).length,
       moduleCount: modules.length,
       modules: modules.slice(0, 20).map((m) => ({ ...m, imports: m.imports.slice(0, 12) })),
       mapState,
@@ -107,6 +111,12 @@ export function contextMarkdown(context: ReturnType<typeof projectContext>) {
     'Read ' + (context.references.map(quote).join(', ') || 'the project README'),
     `Detected ${project.technologies.join(', ') || 'no supported technologies'} · package manager ${project.packageManager}`,
     ...(project.tooling.length ? ['Tooling — ' + project.tooling.map(quote).join(', ')] : []),
+    ...(project.manifests.length
+      ? ['Project files — ' + project.manifests.map(quote).join(', ')]
+      : []),
+    ...(!inferred.sourceCount && project.directories.length
+      ? ['Git directories — ' + project.directories.map(quote).join(', ')]
+      : []),
     '',
     '## Declared boundaries and decisions',
     '',
@@ -121,6 +131,9 @@ export function contextMarkdown(context: ReturnType<typeof projectContext>) {
       : '- Run codeguard init to create a policy.',
     ...declared.decisions.map(
       (d) => `- ${quote(d.path)} ${[d.title, d.status, d.decision].filter(Boolean).join(' · ')}`,
+    ),
+    ...declared.links.map(
+      (link) => '- Declared dependency ' + quote(link.from) + ' → ' + quote(link.to),
     ),
     '',
     '## Inferred directory imports',
@@ -152,7 +165,9 @@ export function contextMarkdown(context: ReturnType<typeof projectContext>) {
       '',
       `Showing ${references.length} of ${referenceCount} resolved references`,
       '',
-      ...references.map((e) => `- ${quote(e.from + ':' + e.line)} → ${quote(e.to)}`),
+      ...references.map(
+        (e) => `- ${quote(e.from + (e.declared ? ' (declared)' : ':' + e.line))} → ${quote(e.to)}`,
+      ),
     )
   }
   if (context.changes)

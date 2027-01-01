@@ -3,6 +3,7 @@ import { analyze } from '../analyzers/index.js'
 import { CONFIG_FILE, ConfigError, loadConfig } from '../config/index.js'
 import { fileState, readFileSafe } from '../core/files.js'
 import { redact } from '../core/text.js'
+import { languageCoverage } from '../core/languages.js'
 import type { Reader } from '../core/types.js'
 import { repositoryRoot, reviewChanges, workingFiles } from '../git/index.js'
 import { runIntegrations } from '../integrations/index.js'
@@ -68,7 +69,8 @@ export async function run(args: string[], cwd: string) {
     if (command === 'status' || command === 'init') {
       const project = inspectProject(files, read)
       const overview = [
-        `Project · ${project.technologies.join(', ') || 'no JS/TS detected'} · ${project.packageManager}`,
+        `Project · ${project.technologies.join(', ') || 'no recognized source language'}${project.packageManager === 'unknown' ? '' : ' · ' + project.packageManager}`,
+        ...(project.manifests.length ? ['Project files · ' + project.manifests.join(', ')] : []),
         'Script names · ' + (project.scripts.join(', ') || 'none detected'),
         'Tooling · ' + (project.tooling.join(', ') || 'none detected'),
         ...project.warnings,
@@ -98,7 +100,7 @@ export async function run(args: string[], cwd: string) {
           ],
         )
       }
-      const graph = analyze(files, read, config)
+      const graph = await analyze(files, read, config)
       const modules = summarize(graph)
       const result = initialize(root, config, modules, selected, !!values['dry-run'])
       return output(
@@ -120,12 +122,12 @@ export async function run(args: string[], cwd: string) {
     }
 
     const changed = review ? new Set(review.changes.map((c) => c.path)) : undefined
-    const graph = analyze(files, read, config, changed)
+    const graph = await analyze(files, read, config, changed)
     if (command === 'context') {
       const focus = values.focus?.replaceAll('\\', '/')
       if (focus !== undefined && !graph.files.includes(focus))
         throw new UsageError(
-          'Use a repository-relative path to an included JS/TS file for --focus.',
+          'Use a repository-relative path to an included source file for --focus.',
         )
       const context = projectContext(
         files,
@@ -152,11 +154,15 @@ export async function run(args: string[], cwd: string) {
         .filter((edge) => changed?.has(edge.to) && !changed.has(edge.from))
         .map((edge) => edge.from),
     )
-    const fullScan = !changed || changed.has(CONFIG_FILE)
+    const fullScan =
+      !changed ||
+      changed.has(CONFIG_FILE) ||
+      review?.changes.some((c) => /(^|\/)go\.mod$/.test(c.path))
     const findings = graph.findings.filter(
       (f) =>
         fullScan ||
         f.path === CONFIG_FILE ||
+        f.rule === 'analysis.map-only' ||
         changed?.has(f.path) ||
         affected.has(f.path) ||
         (review?.deleted.length && /^(architecture|resolution)\./.test(f.rule)),
@@ -165,7 +171,8 @@ export async function run(args: string[], cwd: string) {
       findings.push(...documentationFindings(map, read(MAP_FILE), read(ARCH_FILE) !== undefined))
     }
     if (review) findings.push(...review.findings)
-    const checks = staticChecks(config, findings, initialized, graph.files.length, !!review)
+    const languages = languageCoverage(graph.files, true)
+    const checks = staticChecks(config, findings, initialized, languages, !!review)
     if (!review) {
       const external = await runIntegrations(root, config, !!values['allow-exec'])
       checks.push(...external.checks)
@@ -179,6 +186,7 @@ export async function run(args: string[], cwd: string) {
       review
         ? { mode: review.mode, changes: review.changes, affected: [...affected].sort() }
         : undefined,
+      languages,
     )
     return output(json, report, formatReport(report), report.exitCode)
   } catch (error) {

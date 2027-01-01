@@ -26,6 +26,10 @@ export interface Change {
 
 export interface Graph {
   files: string[]
-  edges: { from: string; to: string; line: number }[]
+  edges: Array<
+    { from: string; to: string } & (
+      { line: number; declared?: false } | { declared: true; line?: never }
+    )
+  >
   findings: Finding[]
 }

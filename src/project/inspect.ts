@@ -1,7 +1,8 @@
 import type { Config } from '../config/index.js'
 import type { Reader } from '../core/types.js'
-import { parseManifest } from '../core/manifest.js'
+import { isManifest, parseManifest } from '../core/manifest.js'
 import { prose } from '../core/text.js'
+import { languageCoverage } from '../core/languages.js'
 
 export function inspectProject(paths: string[], read: Reader) {
   const files = new Set(paths)
@@ -18,9 +19,15 @@ export function inspectProject(paths: string[], read: Reader) {
   const packageManager =
     pkg?.packageManager?.match(/^(npm|pnpm|yarn|bun)@/)?.[1] ??
     (locks.length === 1 ? locks[0]?.split(/[-.]/)[0]?.replace(/^package$/, 'npm') : undefined)
-  const technologies = []
-  if (paths.some((p) => /\.[cm]?tsx?$/.test(p))) technologies.push('TypeScript')
-  if (paths.some((p) => /\.[cm]?jsx?$/.test(p))) technologies.push('JavaScript')
+  const technologies: string[] = languageCoverage(paths).map((c) => c.name)
+  const manifests = paths.filter(isManifest).slice(0, 16)
+  const directories = [
+    ...new Set(
+      paths
+        .filter((p) => !p.startsWith('.') && p.includes('/'))
+        .map((p) => p.slice(0, p.indexOf('/'))),
+    ),
+  ].slice(0, 20)
   for (const lib of [
     'react',
     'next',
@@ -59,6 +66,8 @@ export function inspectProject(paths: string[], read: Reader) {
     packageManager: packageManager ?? 'unknown',
     locks,
     technologies,
+    directories,
+    manifests,
     scripts,
     tooling,
     warnings:

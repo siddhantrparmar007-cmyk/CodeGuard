@@ -2,15 +2,25 @@
 
 [![CodeGuard CI](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml)
 
-CodeGuard helps an AI coding session pick up where the last one stopped. It reads a JavaScript or TypeScript project, maps local imports and checks changes against the architecture you keep in Git. No API key or hosted service is required.
+CodeGuard helps an AI coding session pick up where the last one stopped. It maps dependencies across a repository, keeps architecture decisions in Git and checks changes against the boundaries you set. It runs locally without an API key.
 
 [Architecture map](docs/codeguard-map.md) · [Example project](examples/boundary) · [Configuration](docs/CONFIGURATION.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Suppose an agent adds a second pricing function in the UI and imports a database client from it. CodeGuard can show the existing module and its callers, flag a matching function body and fail the build on a forbidden import. You still decide whether the behavior is correct and whether the design should change.
 
+## Language coverage
+
+| Coverage                                                                                 | What CodeGuard does                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| JavaScript, TypeScript, Python, Go, Java, Ruby, Rust, PHP, C, C++, Bash and CSS          | Parses supported local references and checks them against the same boundary policy. Each language has [resolution limits](docs/LANGUAGES.md).                                              |
+| 31 additional languages and formats, including C#, Kotlin, Swift, SQL, Vue and Terraform | Maps file locations and labels coverage as **map only**. It reports where automatic dependency analysis is unavailable.                                                                    |
+| Any other stack                                                                          | Add file patterns with `mapOnly`. Use `architecture.links` to record known dependencies, including calls across services. Missing endpoints and forbidden declared links produce findings. |
+
+For example, a Swift client may call a Python API without importing any Python files. A [declared link](docs/LANGUAGES.md#connecting-different-stacks) makes that relationship visible to the next session. CodeGuard cannot discover arbitrary runtime calls or guarantee their accuracy.
+
 ## Start here
 
-This is a source release. Use Git and Node.js 22.20+ on the 22 line, 24.8+ on the 24 line, or 26+. Development uses pnpm 11.25.0. In the CodeGuard checkout run
+This is a source release. Use Git and Node.js 22.20+ on the 22 line, 24.8+ on the 24 line, or 26+. Development uses pnpm 11.25.0. To build from a fresh checkout, run
 
 ```sh
 git clone https://github.com/siddhantrparmar007-cmyk/CodeGuard.git
@@ -24,13 +34,22 @@ pnpm codeguard check
 To use it in another project, run `pnpm pack` here after building. In the target Git repository, install the local tarball as a development dependency. Replace the example path with the actual location.
 
 ```sh
-pnpm add -D /path/to/CodeGuard/codeguard-0.1.0.tgz
+pnpm add -D /path/to/CodeGuard/codeguard-0.2.0.tgz
 pnpm exec codeguard init --dry-run
 pnpm exec codeguard init
 pnpm exec codeguard context
 ```
 
-You can also run `node /path/to/CodeGuard/dist/cli.js context` directly from a target repository. No global installation is necessary. In the commands below, use `pnpm exec codeguard` for a local installation.
+For any Git repository, including projects without a `package.json`, you can run the built CLI directly. No changes to the project's package manager are needed.
+
+```sh
+node /path/to/CodeGuard/dist/cli.js init --dry-run
+node /path/to/CodeGuard/dist/cli.js init
+node /path/to/CodeGuard/dist/cli.js context --changes
+node /path/to/CodeGuard/dist/cli.js check
+```
+
+In the commands below, use `pnpm exec codeguard` for a local installation or the same absolute Node command for a separate checkout.
 
 ## Give the next session a reliable starting point
 
@@ -105,6 +124,6 @@ Discovered scripts never run automatically. Configured commands and the optional
 
 Run `pnpm verify` for formatting, lint, typechecking, offline tests, build and CodeGuard's own policy. Read [contributing](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md), [progress](docs/PROGRESS.md) and [coverage limits](docs/LIMITATIONS.md).
 
-Future work includes resolving workspace package exports, expanding dependency-audit adapters and evaluating additional languages using real fixtures. The current version targets JS/TS. It cannot reconstruct undocumented reasoning, guarantee agent compliance, detect all vulnerabilities or prove behavioral equivalence.
+Future work includes resolving workspace package exports, expanding dependency-audit adapters and adding parsers for more ecosystems. CodeGuard cannot reconstruct undocumented reasoning, guarantee agent compliance, detect all vulnerabilities or prove behavioral equivalence.
 
 [MIT license](LICENSE)

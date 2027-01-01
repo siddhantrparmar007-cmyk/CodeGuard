@@ -8,7 +8,7 @@ const substitutions = new Map([
   ['.mjs', ['.mts', '.d.mts', '.mjs']],
 ])
 
-export function isSource(path: string) {
+function isSource(path: string) {
   return extensions.includes(posix.extname(path))
 }
 

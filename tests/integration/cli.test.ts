@@ -255,3 +255,31 @@ it('includes an unchanged importer when an added file redirects its dependency',
     expect.objectContaining({ path: 'src/domain/main.ts', rule: 'architecture.forbidden-import' }),
   )
 })
+
+it('uses the selected Git snapshot across languages and surfaces partial coverage', async () => {
+  put('src/domain/api.py', 'from ..ui import widget')
+  put('src/ui/widget.py', 'def widget(): pass')
+  put('src/ui/view.ts', 'export const label = "button"')
+  put('src/ui/App.kt', 'class App')
+  put('pyproject.toml', '[project]')
+  put('codeguard.config.json', policy)
+  await json(0, 'init')
+  git('add', '.')
+  put('src/domain/api.py', 'pass')
+  const staged = await json(1, 'review', '--staged')
+  expect(staged.findings).toContainEqual(
+    expect.objectContaining({
+      path: 'src/domain/api.py',
+      line: 1,
+      rule: 'architecture.forbidden-import',
+    }),
+  )
+  const ctx = await json(0, 'context', '--focus', 'src/domain/api.py')
+  expect(ctx.inferred.mapState).toBe('outdated')
+  expect(ctx.project.manifests).toContain('pyproject.toml')
+  expect(ctx.inferred.languages).toContainEqual({ name: 'Kotlin', files: 1, imports: false })
+  expect(ctx.focus.referenceCount).toBe(0)
+  const report = await json(0, 'check')
+  expect(report.summary.error).toBe(0)
+  expect(report.findings).toContainEqual(expect.objectContaining({ rule: 'analysis.map-only' }))
+})

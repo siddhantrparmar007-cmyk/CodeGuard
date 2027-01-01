@@ -1,6 +1,6 @@
 # Working on CodeGuard
 
-CodeGuard is a local-first CLI for preserving JS/TS architecture across coding sessions. Keep the command line and versioned JSON contracts agent-independent.
+CodeGuard is a local-first CLI for preserving architecture across languages and coding sessions. Keep the command line and versioned JSON contracts agent-independent. Separate observed dependencies, declared links and map-only coverage.
 
 1. Read [architecture](docs/ARCHITECTURE.md), [the map](docs/codeguard-map.md), relevant [decisions](docs/decisions) and [progress](docs/PROGRESS.md). Inspect Git status and verify the current implementation before relying on a progress entry.
 2. Use `pnpm install --frozen-lockfile --ignore-scripts` if needed. Run `pnpm build` then `pnpm codeguard context --changes`. Read [.codeguard/GUIDE.md](.codeguard/GUIDE.md) for the change workflow.

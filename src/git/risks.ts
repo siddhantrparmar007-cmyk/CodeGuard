@@ -1,4 +1,4 @@
-import { parseManifest } from '../core/manifest.js'
+import { isManifest, parseManifest } from '../core/manifest.js'
 import type { Change, Finding, Reader } from '../core/types.js'
 
 function additions(change: Change, read: Reader, previous: Reader) {
@@ -77,7 +77,10 @@ export function assessChanges(changes: Change[], read: Reader, previous: Reader)
         'Review permissions, data exposure and relevant tests.',
       )
     }
-    if (/(^|\/)(package\.json|tsconfig[^/]*\.json|[^/]+\.config\.[^/]+|\.gitignore)$/i.test(path)) {
+    if (
+      isManifest(path) ||
+      /(^|\/)(tsconfig[^/]*\.json|[^/]+\.config\.[^/]+|\.gitignore)$/i.test(path)
+    ) {
       note(
         path,
         'configuration',

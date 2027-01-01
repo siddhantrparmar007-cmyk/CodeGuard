@@ -2,7 +2,7 @@
 
 ## Overview
 
-CodeGuard turns a Git worktree or index into a local JS/TS dependency graph. A fresh session can see the current shape of a project, find affected files and compare them with decisions made in previous sessions. The CLI runs without a service, API key, background process or persistent scan cache.
+CodeGuard turns a Git worktree or index into a multi-language dependency graph. A fresh session can find affected files and compare observed relationships with earlier design decisions. The CLI runs without a service, API key, background process or persistent scan cache.
 
 Three files serve different purposes. [The observed map](codeguard-map.md) is generated. [Layer rules](../codeguard.config.json) express testable constraints. This guide and the [decision records](decisions) explain the intent that imports alone cannot reveal.
 
@@ -13,7 +13,7 @@ Three files serve different purposes. [The observed map](codeguard-map.md) is ge
 ```mermaid
 flowchart TD
   CLI[CLI] --> Git[Git snapshots]
-  CLI --> Analysis[JS/TS analysis]
+  CLI --> Analysis[Language analyzers]
   CLI --> Project[Maps and guidance]
   CLI --> Reporting[Reports]
   CLI --> Integrations[Opt-in tools]
@@ -37,8 +37,8 @@ flowchart TD
 ## Data flow
 
 1. Discover the working tree with Git. Use tracked and non-ignored untracked files for worktree scans. For staged review, capture indexed object IDs and read regular blobs with `git cat-file`. Read configuration from that same snapshot.
-2. Filter sources, parse each selected file once with TypeScript and resolve local references against the inventory. The analyzer returns source paths, directed edges with import lines and findings. It never loads repository plugins or executable configuration.
-3. For `context` and `map`, aggregate edges by directory. Root files group under `.`. Group `src`, `lib`, `app`, `packages` and `apps` by their first subdirectory and other paths by top-level directory. A representative file is a navigation hint. It has no special import permissions.
+2. Classify each selected path with `src/core/languages.ts`. Parse JS/TS with TypeScript and other [supported languages](LANGUAGES.md) with packaged Tree-sitter grammars. Resolve dependencies against the snapshot. Declared links carry a separate flag and no source line. Map-only files contribute paths and coverage warnings. See [ADR 3](decisions/0003-language-coverage.md).
+3. For `context` and `map`, aggregate observed edges by directory. Root files group under `.`. Group conventional source roots such as `src`, `packages`, `services` and `internal` by their first subdirectory. Java uses full package directories. Other paths group by top-level directory. The representative file is a navigation hint. Keep declared relationships in a separate section.
 4. For `check`, compare the map, evaluate selected rules and optionally invoke trusted integrations. For `review`, include findings on changed files and their direct importers. A removal can redirect imports, so also inspect all boundary and resolution findings. Policy changes trigger a full policy review.
 5. Render deterministic findings with one-based lines. The process exit code follows the report. Only `init` and explicit `map --write` write project files in the built-in workflow. Authorized external processes have their own side effects.
 

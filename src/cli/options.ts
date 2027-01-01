@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { agents, agentSchema, type Agent } from '../config/index.js'
 
-export const help = `CodeGuard · architecture memory for JS and TypeScript
+export const help = `CodeGuard · architecture maps and dependency checks across coding sessions
 
 Usage  codeguard <command> [options]
 

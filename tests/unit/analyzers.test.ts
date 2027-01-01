@@ -19,7 +19,7 @@ function scan(snapshot: Record<string, string | undefined>, config = defaults, c
 }
 
 describe('source graph and policy', () => {
-  it('reports every forbidden syntax with the original line number, ignoring comments and text', () => {
+  it('reports every forbidden syntax with the original line number, ignoring comments and text', async () => {
     const source = [
       '// import "../data/db"',
       'const example = "require(\'../data/db\')"',
@@ -32,7 +32,7 @@ describe('source graph and policy', () => {
       'import myDb = require("../data/db")',
       'type T = import("../data/db").Db',
     ]
-    const { edges, findings } = scan(
+    const { edges, findings } = await scan(
       {
         'src/ui/button.tsx': source.join('\n'),
         'src/data/db.ts': 'export type Db = string',
@@ -55,7 +55,7 @@ describe('source graph and policy', () => {
     }
   })
 
-  it('resolves root aliases by exact match then longest prefix, directory indexes and JS substitutions', () => {
+  it('resolves root aliases by exact match then longest prefix, directory indexes and JS substitutions', async () => {
     const config = parseConfig({
       version: 1,
       architecture: {
@@ -63,7 +63,7 @@ describe('source graph and policy', () => {
         aliases: { '@/*': 'src/*', '@/lib/*': 'src/data/*', '@/lib/allowed': 'src/shared' },
       },
     })
-    const { edges, findings } = scan(
+    const { edges, findings } = await scan(
       {
         'src/ui/view.jsx': [
           'import "@/lib/allowed"',
@@ -89,7 +89,7 @@ describe('source graph and policy', () => {
     expect(findings.map((finding) => finding.line)).toEqual([2, 3, 4])
   })
 
-  it('keeps exceptions in the graph without exempting other targets', () => {
+  it('keeps exceptions in the graph without exempting other targets', async () => {
     const config = parseConfig({
       version: 1,
       architecture: {
@@ -99,7 +99,7 @@ describe('source graph and policy', () => {
         ],
       },
     })
-    const result = scan(
+    const result = await scan(
       {
         'src/ui/a.js': 'import "../data/public"; import "../data/private";',
         'src/data/public.js': '',
@@ -112,8 +112,8 @@ describe('source graph and policy', () => {
     expect(result.findings[0]?.evidence).toContain('private.js')
   })
 
-  it('distinguishes directory shorthand and files with the same base name', () => {
-    const { edges } = scan({
+  it('distinguishes directory shorthand and files with the same base name', async () => {
+    const { edges } = await scan({
       'src/ui/view.ts': 'import ".."; import "../.."',
       'src.ts': '',
       'src/index.ts': '',
@@ -122,7 +122,7 @@ describe('source graph and policy', () => {
     expect(edges.map((edge) => edge.to)).toEqual(['src/index.ts', 'index.ts'])
   })
 
-  it('enforces all matching layer memberships with one violation per import', () => {
+  it('enforces all matching layer memberships with one violation per import', async () => {
     const config = parseConfig({
       version: 1,
       architecture: {
@@ -133,13 +133,16 @@ describe('source graph and policy', () => {
         ],
       },
     })
-    const result = scan({ 'src/ui/view.ts': 'import "../data/db"', 'src/data/db.ts': '' }, config)
+    const result = await scan(
+      { 'src/ui/view.ts': 'import "../data/db"', 'src/data/db.ts': '' },
+      config,
+    )
     expect(result.findings).toMatchObject([{ rule: 'architecture.forbidden-import' }])
   })
 
-  it('reads a filtered snapshot once per source and preserves deterministic order', () => {
+  it('reads a filtered snapshot once per source and preserves deterministic order', async () => {
     const read: string[] = []
-    const result = analyze(
+    const result = await analyze(
       [
         'src/data/b.cjs',
         'src/data/a.cjs',
@@ -161,8 +164,8 @@ describe('source graph and policy', () => {
     ])
   })
 
-  it('warns about incomplete resolution without printing specifiers or opening other paths', () => {
-    const result = scan({
+  it('warns about incomplete resolution without printing specifiers or opening other paths', async () => {
+    const result = await scan({
       'src/ui/a.ts': [
         'import("./missing?secret")',
         'import(secret)',
@@ -185,8 +188,8 @@ describe('source graph and policy', () => {
     expect(result.edges).toEqual([])
   })
 
-  it('reports incomplete syntax and unavailable source without disclosing contents', () => {
-    const result = scan({ 'a.ts': 'const secret = ', 'b.ts': undefined })
+  it('reports incomplete syntax and unavailable source without disclosing contents', async () => {
+    const result = await scan({ 'a.ts': 'const secret = ', 'b.ts': undefined })
     expect(result.findings.map((finding) => finding.rule)).toEqual([
       'analysis.syntax',
       'analysis.unreadable',
@@ -194,8 +197,8 @@ describe('source graph and policy', () => {
     expect(JSON.stringify(result)).not.toContain('secret')
   })
 
-  it('contains a parser nesting failure to one file and continues the scan', () => {
-    const result = scan({
+  it('contains a parser nesting failure to one file and continues the scan', async () => {
+    const result = await scan({
       'a.ts': '('.repeat(50_000),
       'b.ts': 'import "./c"',
       'c.ts': '',
@@ -204,13 +207,13 @@ describe('source graph and policy', () => {
     expect(result.edges).toMatchObject([{ from: 'b.ts', to: 'c.ts' }])
   })
 
-  it('retains resolved edges when individual checks are off', () => {
+  it('retains resolved edges when individual checks are off', async () => {
     const config = parseConfig({
       version: 1,
       architecture: { layers },
       checks: { boundaries: false, resolution: false },
     })
-    const result = scan(
+    const result = await scan(
       { 'src/ui/main.js': 'require("../data"); import(plugin)', 'src/data/index.ts': '' },
       config,
     )
@@ -220,14 +223,14 @@ describe('source graph and policy', () => {
 })
 
 describe('quality signals', () => {
-  it('uses the unchanged implementation as the baseline, even when the copy sorts first', () => {
+  it('uses the unchanged implementation as the baseline, even when the copy sorts first', async () => {
     const body = `{
       const entries = records.filter((record) => record.visible)
       const ordered = entries.sort(byDate)
       const titles = ordered.map((record) => record.title)
       return titles.join(", ")
     }`
-    const { findings } = scan(
+    const { findings } = await scan(
       {
         'a.ts': 'const duplicate = () => ' + body,
         'z.ts': '\nfunction original() ' + body,
@@ -247,12 +250,12 @@ describe('quality signals', () => {
     expect(JSON.stringify(findings)).not.toContain('records')
   })
 
-  it('ignores matching short boilerplate and never executes code', () => {
+  it('ignores matching short boilerplate and never executes code', async () => {
     const fixture = 'throw new Error(); function getValue() { return 1 }'
-    expect(scan({ 'a.js': fixture, 'b.js': fixture }).findings).toEqual([])
+    expect((await scan({ 'a.js': fixture, 'b.js': fixture })).findings).toEqual([])
   })
 
-  it('only suggests possibly unused declarations for modules with known named consumers', () => {
+  it('only suggests possibly unused declarations for modules with known named consumers', async () => {
     const config = parseConfig({ version: 1, checks: { unusedExports: true } })
     const moduleText = 'export class Used {}\nexport function candidate() {}'
     const snapshot = {
@@ -261,7 +264,7 @@ describe('quality signals', () => {
       'src/index.ts': moduleText,
       'src/standalone.ts': moduleText,
     }
-    expect(scan(snapshot, config).findings).toMatchObject([
+    expect((await scan(snapshot, config)).findings).toMatchObject([
       {
         rule: 'unusedExports.named',
         confidence: 'potential',
@@ -274,7 +277,7 @@ describe('quality signals', () => {
       'import("./service")',
       'export * from "./service"',
     ]) {
-      expect(scan({ ...snapshot, 'src/api.ts': reference }, config).findings).toEqual([])
+      expect((await scan({ ...snapshot, 'src/api.ts': reference }, config)).findings).toEqual([])
     }
   })
 })

@@ -1,5 +1,11 @@
 import { z } from 'zod'
 
+export function isManifest(path: string) {
+  return /(^|\/)(?:package\.json|pyproject\.toml|requirements\.txt|setup\.py|Pipfile|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(?:\.kts)?|Gemfile|composer\.json|CMakeLists\.txt|Makefile|Package\.swift|pubspec\.yaml|[^/]+\.(?:csproj|sln))$/i.test(
+    path,
+  )
+}
+
 const names = z.record(z.string(), z.string()).default({}).transform(Object.keys)
 const manifest = z.object({
   description: z.string().optional().catch(undefined),
