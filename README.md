@@ -13,10 +13,10 @@
 Run a read-only scan from a trusted Git project. No configuration or build step required.
 
 ```sh
-npx --yes --ignore-scripts --package="https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/download/v0.3.0/codeguard-0.3.0.tgz" codeguard check
+npx --yes --ignore-scripts https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/download/v0.3.0/codeguard-0.3.0.tgz check
 ```
 
-This downloads the [v0.3.0 GitHub release](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) and its dependencies. Use Node.js 22.20+ on the 22 line, 24.8+ on the 24 line, or 26+. **Keep the package URL in the command.** Bare `npx codeguard` selects a different project on npm.
+This downloads the [v0.3.0 GitHub release](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) and its dependencies. Use Node.js 22.20+ on the 22 line, 24.8+ on the 24 line, or 26+.
 
 Replace `check` with `init --dry-run` to preview the project map and agent instructions. For the other examples below, replace `check` with the arguments shown after `codeguard`.
 
@@ -31,15 +31,36 @@ pnpm build
 pnpm pack
 ```
 
-For repeated use, install the resulting tarball into a trusted project with `npm install --save-dev --ignore-scripts /path/to/codeguard-0.3.0.tgz`. Invoke the installed binary with `npm exec -- codeguard check`. For untrusted code, use a separate trusted installation and run `node /path/to/CodeGuard/dist/cli.js check`.
+For repeated use, install the tarball that `pnpm pack` prints with `npm install --save-dev --ignore-scripts /path/to/archive.tgz`. Run the installed CLI with `npm exec -- codeguard check`. For untrusted code, use a separate trusted installation and run `node /path/to/CodeGuard/dist/cli.js check`.
 
 </details>
 
 ## Give this to your coding agent
 
-Run `codeguard init --agents codex,claude,gemini,cursor,copilot` once in your project. Pick just the agents you use. It creates a map, shared instructions and starter rules, preserves existing files and previews findings. Use `--dry-run` to preview all writes.
+Copy this block into your coding agent. Remove any agents you don't use from the setup command. Initialization preserves existing files.
 
-> Before editing, run `codeguard context --changes` and read the decisions and contracts for this task. Find the existing implementation and reuse it where possible. After editing, run `codeguard check` and `codeguard review`. Show me the tests you ran and explain any warnings. Ask before changing architecture rules.
+```text
+Use CodeGuard in this Git project. For every command below, replace
+"codeguard" with this exact command so you use the pinned GitHub release
+  npx --yes --ignore-scripts https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/download/v0.3.0/codeguard-0.3.0.tgz
+
+If CodeGuard hasn't been set up yet, run
+  codeguard init --agents codex,claude,gemini,cursor,copilot
+
+Before editing, run
+  codeguard context --changes
+
+Read the relevant decisions and contracts. Find the existing implementation
+and reuse it where possible. Keep the change focused. Ask before changing
+architecture rules or public interfaces.
+
+After editing, run the relevant tests and both checks
+  codeguard check
+  codeguard review
+
+Tell me what changed, which tests passed, what you skipped and which
+warnings need my attention.
+```
 
 | When                       | Command                                     | What you get                                                                           |
 | -------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |

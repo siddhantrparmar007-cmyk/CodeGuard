@@ -6,6 +6,8 @@ CodeGuard 0.3.0 adds a zero-config first scan, architectural policy comparison a
 
 The previous source baseline is `125c858`. Download the CLI from [GitHub Releases](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0).
 
+The [agent prompt](../README.md#give-this-to-your-coding-agent) now combines setup, context and review in one copyable block. Verified that `npx` resolves the published GitHub tarball directly and that setup creates all five agent adapters in a disposable Git project.
+
 ## Completed phases
 
 - 0–1. Inspected the empty directory and built a single TypeScript CLI with strict v1 configuration, a pnpm lockfile and offline tests.
