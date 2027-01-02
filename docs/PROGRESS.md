@@ -2,13 +2,35 @@
 
 ## Current work
 
-The [landing page](https://siddhantrparmar007-cmyk.github.io/CodeGuard/) and the [checkout demo](../assets/checkout.gif) show how a developer can reuse the existing quote service. The [automation guide](AUTOMATION.md) covers manual checks, optional Codex and Claude Code hooks, and required CI. The CLI, initialization behavior and schema are unchanged.
+CodeGuard 0.4.0 is implemented and verified locally on Windows. It is not committed, pushed or published. `pnpm verify` passes formatting, ESLint with zero warnings, typechecking, 127 tests in 16 files, build and the repository's own configured check.
 
-CodeGuard 0.3.1 packages the CLI for npm as codeguard-dev. The executable remains codeguard. The README includes setup, context and review in a single copyable agent prompt.
+The 0.4.0 release focuses on **install once, keep coding**:
 
-Run `npx codeguard-dev check` for a read-only scan or `npx codeguard-dev init` to create the map and agent guidance. The earlier [GitHub release](https://github.com/siddhantrparmar007-cmyk/CodeGuard/releases/tag/v0.3.0) remains available.
+- **One-command automatic mode.** `codeguard enable` detects the project and agent hints, generates the guide and map without overwriting existing files, starts one local background worker for the worktree, configures official local hooks for selected clients, and optionally installs a local `pre-commit` hook. `status`, `doctor` and `disable` inspect, diagnose and stop it. Private state stays under `<home>/.codeguard/automation/<hash>/`; hooks and the worker never write the tracked map, policy or architecture docs. See [automation](AUTOMATION.md), [compatibility](AGENT_COMPATIBILITY.md) and [ADR 5](decisions/0005-automatic-mode.md).
+- **Node.js 20+.** The policy's restricted glob matcher now lives in `src/core/glob.ts` and gives identical case-sensitive behavior on every runtime. `engines.node` is `>=20.0.0`. CI adds a packaged-CLI matrix for Node 20.0.0, 22.0.0 and 24.0.0.
+- **Clean npm name.** The package is renamed from `codeguard-dev` to `codeguard-agent`; the executable remains `codeguard`. The older `codeguard-dev@0.3.1` stays on npm. `@codeguard/cli` is not owned by this account, and `codeguard-ai` and `codeguard-cli` are already registered to other packages, so `codeguard-agent` was selected as the clean available unscoped name.
+- **Language and context improvements.** C# joins automatic dependency analysis (13 parsed languages, 30 map-only formats). `context --query` ranks existing declarations using terms and bounded source prefixes. Non-JS implementation labels say declaration instead of export. The automated monitor caches JS/TS syntax summaries in memory while recomputing edges, policy and findings.
+- **Useful media.** The GitHub checkout GIF is now a 14-second, 20 fps, 3.59 MB POV animation with the problem, the CodeGuard findings, the fix and the command. A separate 27.4-second, 1920×1080 brag video ([`assets/codeguard-brag.mp4`](../assets/codeguard-brag.mp4), [poster](../assets/brag.jpg)) starts with the relatable new-chat failure and ends on the automatic setup. It is captioned without voiceover or music because the sound service was unavailable.
+- **Fresh documentation.** Added [performance measurements](PERFORMANCE.md), [duplicate evaluation](EVALUATION.md), [agent compatibility](AGENT_COMPATIBILITY.md), [product audit](PRODUCT.md), [beta kit](BETA.md) and ADR 5. Updated the README, site, automation guide, configuration, limitations, launch copy and product notes for the new flow and package name.
 
-Verified that `npx` resolves the package binary, generates all five agent adapters and runs `context --changes`, `check` and `review` on a disposable five-file Git project. The updated CI example uses the npm-installed binary in a trusted checkout.
+### Verification for 0.4.0
+
+Windows 11, Node 24.18.0, Git 2.56.0.windows.2, pnpm 11.25.0.
+
+- `pnpm verify` passed: Prettier check, ESLint, `tsc --noEmit`, 127 tests across 16 files, build and `codeguard check --require-config`. The configured scan covers the repository's source and test files. The generated map was refreshed with explicit review after source changes.
+- The packed `codeguard-agent@0.4.0` tarball was installed outside the repository and exercised under **Node 20.0.0, 20.19.6, 22.0.0 and 24.18.0** on Windows: version, `context --changes`, `enable --agents claude`, `hook --agents claude` with a SessionStart payload (returned `quote.ts:3` and the pricing decision), `doctor`, and `disable` (worker stopped and owned `.claude/settings.local.json` removed). These cover one OS and one package layout; the Linux/macOS CI matrix runs after push.
+- The monitor integration test runs the real worker in a disposable Git project: preview writes nothing, repeated enable keeps one pid, external edits trigger duplicate and forbidden-import findings, session hook returns the pricing decision, repeated hook output is suppressed, the repair clears warnings, renames and deletes are observed, ignored files do not change source counts, tracked policy is unchanged, and a damaged `activation.json` is reported by `status` while `disable` still removes owned hooks. The product hook sequence was not exercised with a live model session.
+- Benchmark: `node scripts/benchmark.mjs 5 250 1000 3000` and `--automation` were run on this machine; 3,000 synthetic sources took 4.5 s for `check` with 276 MiB peak RSS, and the monitor detected an edit in 1.6–3.2 s across sizes. A same-machine comparison with 0.3.1 showed +7 to +10 % wall time at 5 files and −2 to −14 % at 1,000 files in single runs; not a controlled speedup claim. Full tables: [PERFORMANCE.md](PERFORMANCE.md).
+- Duplicate corpus: 14 synthetic labeled pairs, 6 true positives, 1 known miss (helper alias rename) and 1 known false alarm (identical rule bodies owned by unrelated teams). No thresholds were changed. See [EVALUATION.md](EVALUATION.md).
+- Media: the GIF was generated from deterministic browser frames and checked at four key frames; the brag video was rendered and inspected at representative times, then exported. Both were added to the site workflow.
+- Site: previewed in the local browser from a folder assembled like the Pages workflow, at 1440×900 and 390×844. Every referenced media file returned 200, the brag dialog opened and loaded the 27.4 s, 1920×1080 video without errors, and the 390 px width had no horizontal overflow. The GIF frame motion was not watched during this preview.
+
+### Not done in this session
+
+- Nothing was committed, pushed or published. Publishing `codeguard-agent@0.4.0` requires explicit authorization. After publishing, the README/site npm links will resolve; before that, `npx codeguard-agent` will not find the package.
+- Live agent sessions with real Codex, Claude Code, Gemini CLI, Cursor and Copilot clients were not run. Earlier parser-level checks (Codex CLI 0.166.0 hook listing and Claude Code 2.1.358 plugin manifest) are recorded in [AGENT_COMPATIBILITY.md](AGENT_COMPATIBILITY.md) and were not repeated here. Gemini, Cursor and Copilot have fixture and documentation coverage only.
+- The new GIF and brag video use the current Windows browser fonts. No audio track was generated; the sound service returned the same unavailable message on a later retry.
+- On macOS and Linux, the updated workflow and packaged CLI are covered by the CI matrix only after these changes are pushed. Live Gitleaks, live npm audit registry responses and the beta study remain pending.
 
 ## Completed phases
 
@@ -20,9 +42,19 @@ Verified that `npx` resolves the package binary, generates all five agent adapte
 - 9. [Audited the baseline](CAPABILITIES.md), then added independent policy comparison, allowlists, public files, protected exports and owner guidance. See [ADR 4](decisions/0004-policy-comparison.md).
 - 10. Added scope and JS/TS review for rewrites, changed exports, moves, test reductions and complexity. Added structural duplication, cycle and possible UI-to-database warnings. Extended context with implementation locations, conventions, contracts, exception reasons and work in progress.
 - 11. Added opt-in Gitleaks, isolated trusted CI example, short first scan, initialization findings, the checkout fixture and an animated walkthrough based on CLI output.
-- 12. Added the orange checkout animation, 36-second launch video, static site and agent automation examples. The Pages workflow publishes the site and its four public assets on changes to main.
+- 12. Added the orange checkout animation, 36-second launch video, static site and agent automation examples. The Pages workflow publishes the site and its media on changes to main.
+- 13. Added Node.js 20 compatibility through a restricted glob matcher, the packaged-CLI runtime matrix, and C# dependency analysis with fixtures.
+- 14. Added one-command `enable`, `status`, `doctor` and `disable`; private per-worktree state; a detached single worker with native watch, debounce, Git verification, 30-second reconcile and crash/lease recovery; JS/TS syntax caching; and safe hook installation/removal for five clients.
+- 15. Hardened damaged-state reporting and cleanup, made hook failures emit valid empty JSON, and added the optional standalone pre-commit hook.
+- 16. Added the labeled duplicate corpus and detailed finding explanations, context query ranking, and performance benchmarks with before/after runs.
+- 17. Renamed the npm package to `codeguard-agent`, rewrote README and docs for automatic mode and Node 20+, and recorded ADR 5, performance, evaluation and compatibility details.
+- 18. Replaced the GitHub GIF with the relatable animated POV story and added the 27-second captioned brag video with poster to the site and launch copy.
 
 ## Local verification
+
+### 0.4.0
+
+See [Verification for 0.4.0](#verification-for-040) above. No existing policy rule or JSON `schemaVersion` changed; `status` adds `automation` while keeping `lastRun: null`.
 
 ### 0.3.1 launch materials
 
@@ -50,6 +82,6 @@ The initial worktree review exited 1 under the warning threshold. Its three warn
 
 ## Next session
 
-Read [architecture](ARCHITECTURE.md), [ADR 2](decisions/0002-architecture-memory.md) and [ADR 4](decisions/0004-policy-comparison.md). Check Git status, rebuild, run `pnpm codeguard context --changes` and verify with `pnpm verify`. Review pending signals before release. Keep inferred structure separate from approved policy.
+Read [architecture](ARCHITECTURE.md), [automation](AUTOMATION.md), [ADR 4](decisions/0004-policy-comparison.md) and [ADR 5](decisions/0005-automatic-mode.md). Check Git status, rebuild, run `pnpm codeguard context --changes` and verify with `pnpm verify`.
 
-The first Windows CI run exposed a short-path mismatch in Git worktree checks. The normalization fix passed Windows, Linux and macOS. Check [GitHub Actions](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml) for the current commit. Live registry testing of the npm audit adapter remains pending. See [limitations](LIMITATIONS.md) before extending import resolution.
+Before release: get explicit authorization to commit, push and publish. Publish `codeguard-agent@0.4.0` from a clean tree, verify the npm page and `npx codeguard-agent --version`, confirm the Pages workflow published the new media, and run the CI matrix for Node 20/22/24 on Linux. Then test live sessions with each supported client using `enable --dry-run`, trust prompts, a session-start briefing, an edit finding, a repair and `disable`. Do not strengthen marketing claims beyond what those checks show.

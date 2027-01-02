@@ -127,6 +127,21 @@ export function parseSource(
   visit(source)
 
   for (const node of source.statements) {
+    if (
+      ts.isVariableStatement(node) &&
+      node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    ) {
+      for (const binding of node.declarationList.declarations) {
+        const fn = binding.initializer
+        if (
+          fn &&
+          ts.isIdentifier(binding.name) &&
+          (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) || ts.isClassExpression(fn))
+        )
+          declarations.push({ name: binding.name.text, line: line(binding.getStart(source)) })
+      }
+      continue
+    }
     if (!(ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) || !node.name) continue
     if (ts.isFunctionDeclaration(node) && !node.body) continue
     const flags = ts.getCombinedModifierFlags(node)

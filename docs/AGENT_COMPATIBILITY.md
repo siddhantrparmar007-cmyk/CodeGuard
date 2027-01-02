@@ -1,0 +1,35 @@
+# Local agent compatibility
+
+Use the installed `codeguard` executable in a trusted Git worktree. Preview with `codeguard enable --dry-run --agents codex,claude`, then run it again without `--dry-run`. Pick only the clients you use. Start a new session at the project root and check the client's hook list and trust prompts. A configured file alone cannot confirm that a client accepted or ran its commands.
+
+## Where feedback goes
+
+These are local command hooks. They supply a short architecture briefing on session start and request fresh findings after matching edits. They never grant tool permissions, undo edits or assert that tests passed. Shell writes, unsupported tool names and external editors can bypass the edit hooks. The separate file monitor can still observe changes.
+
+| Client and official reference                                                      | Local file                            | Events CodeGuard handles                                                                                 | What to check                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Codex](https://developers.openai.com/codex/hooks/)                                | `.codex/hooks.json`                   | `SessionStart`, including root session compaction, and `PostToolUse` for `apply_patch`                   | Trust the project and inspect the exact commands in `/hooks`. A changed hook needs review again. Linked worktrees can inherit settings.                                                                                                                               |
+| [Claude Code](https://code.claude.com/docs/en/hooks)                               | `.claude/settings.local.json`         | `SessionStart`, including compaction, and `PostToolUse` for `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Use a version supporting direct command arguments. Check workspace trust and `/hooks`. Headless trust behavior differs.                                                                                                                                               |
+| [Gemini CLI](https://geminicli.com/docs/hooks/reference/)                          | `.gemini/settings.json`               | `SessionStart` on startup, resume or clear, and `AfterTool` for `write_file` and `replace`               | Review workspace settings and enabled hooks. Compression does not trigger a new briefing.                                                                                                                                                                             |
+| [Cursor desktop agent](https://cursor.com/docs/agent/hooks)                        | `.cursor/hooks.json`                  | `sessionStart` and `postToolUse` for `Write` and `Delete`                                                | Use a trusted workspace. Start feedback may arrive after the agent starts. The workspace roots must include the project. Tab completions use other events.                                                                                                            |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | `.github/copilot/settings.local.json` | PascalCase `SessionStart` and `PostToolUse` for edit and create tools                                    | Use a CLI supporting local inline hooks and `exec`. Check workspace admission and sandbox access. Copilot can also load Claude settings. The Claude adapter skips Copilot's timestamp-only event shape. Cloud agents and IDE extensions are outside this integration. |
+
+For all clients, policies or a sandbox can prevent execution. Start at the exact worktree root. Events for another working directory are ignored. On Windows the generated shell commands target PowerShell. Claude Code and Copilot CLI use executable argument lists. On other platforms shell commands use quoted absolute paths.
+
+## Protect local settings
+
+- Keep the listed machine-specific files out of Git. Check `git status --short` before staging. For new untracked settings you can add the exact paths to your local `.git/info/exclude`. Keep shared guides, architecture and approved rules versioned separately.
+- Use Node and CodeGuard installations outside the worktree. Commands pin absolute paths. Moving the installation or clearing an npx cache can break a hook. Disable and enable again with a stable installation after checking the existing paths.
+- Setup preserves tracked settings and leaves unsafe or unsupported files for manual review. Existing settings need strict JSON. Reversible insertions keep fingerprints and insertion positions outside the project. If you edit a managed file, inspect it before removing the CodeGuard entries manually. Disable will preserve a changed file.
+- Hook summaries can enter the connected agent's model context. Review its privacy settings and use `--monitor-only` when this is inappropriate. The adapter reads routing fields from the event and never opens a transcript.
+
+## Verify in your client
+
+1. Run `codeguard doctor` and inspect the actual hook file. Restart the client and approve only commands you recognize.
+2. In a disposable project, ask the agent which pricing module and accepted decisions the session briefing mentions. Compare with `codeguard context --changes`.
+3. Make a test edit with a matching tool and compare any feedback with `codeguard review`. Look for the two source locations on a copied function. Unchanged warnings can be suppressed.
+4. Run `codeguard disable`, restart the client and verify the owned commands disappeared. The shared guide and project policy remain.
+
+Local Windows checks used a disposable home directory. Codex CLI 0.166.0 listed both generated definitions via the app server's `hooks/list` from a temporary user configuration, marked untrusted. Claude Code 2.1.358 accepted the generated event map in a temporary plugin manifest with no hook warnings. Those checks cover parsing only. [Automated tests](../tests/integration/hooks.test.ts) exercise generated files, simulated event routing, settings preservation and removal for all five clients. No live model session or client trust approval was tested. Gemini, Cursor and Copilot CLI have documentation and fixture coverage only.
+
+See [automation](AUTOMATION.md) for the monitor, optional Git checks and the required CI workflow.

@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Change } from '../core/types.js'
 import { readFileSafe } from '../core/files.js'
 import { blobReader, disableFilters, git, records } from './commands.js'
@@ -148,4 +148,17 @@ export function reviewChanges(root: string, options: { staged?: boolean; base?: 
     deleted,
     mode: staged ? 'staged' : base === undefined ? 'working' : 'base',
   }
+}
+
+// git() forces a final core.hooksPath=/dev/null. Any earlier value belongs to
+// the user's setup and must not be bypassed when offering a local Git hook.
+export function defaultHooksDirectory(root: string) {
+  const configured = records(git(root, ['config', '-z', '--get-all', 'core.hooksPath']))
+  if (configured.length !== 1 || configured[0] !== '/dev/null') return
+  const directory = git(root, ['rev-parse', '--absolute-git-dir']).toString().trimEnd()
+  if (relative(join(root, '.git'), directory)) return
+  return join(root, '.git', 'hooks')
+}
+export function trackedPaths(root: string) {
+  return new Set(records(git(root, ['ls-files', '-z', '--cached', '--deduplicate'])))
 }

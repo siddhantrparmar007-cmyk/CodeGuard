@@ -4,27 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0e0e12" />
-    <title>CodeGuard — Architecture checks for AI coding agents</title>
+    <title>CodeGuard — New chat. Same rules.</title>
     <link rel="canonical" href="https://siddhantrparmar007-cmyk.github.io/CodeGuard/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="CodeGuard — New chat. Same rules." />
     <meta
       property="og:description"
-      content="Help your coding agent find existing code and check changes against the rules in Git."
+      content="Install once. CodeGuard briefs new AI chats on your architecture, watches the repo and catches duplicated logic, forbidden imports and risky rewrites."
     />
     <meta property="og:url" content="https://siddhantrparmar007-cmyk.github.io/CodeGuard/" />
     <meta
       property="og:image"
-      content="https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/launch.jpg"
+      content="https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/brag.jpg"
     />
     <meta
       property="og:image:alt"
-      content="CodeGuard checkout example showing the same discount in two files."
+      content="CodeGuard brag film end card: No API key. No cloud. No cap. Install once. Keep coding. CodeGuard remembers."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="description"
-      content="Give every coding agent a current project map. Check Git changes for architecture drift, duplicate logic and risky rewrites with a local, open-source CLI."
+      content="Give every coding agent a current project map and a fresh session briefing. Catch duplicate logic, forbidden imports and risky rewrites with a local-first, open-source CLI."
     />
     <link rel="icon" href="assets/codeguard.png" type="image/png" />
     <link rel="stylesheet" href="style.css" />
@@ -63,18 +63,19 @@
     <main>
       <section class="wrap hero" aria-labelledby="headline">
         <div class="intro">
-          <p class="label">Open source <span>/</span> Local CLI</p>
+          <p class="label">Open source <span>/</span> Local-first agent companion</p>
           <h1 id="headline">New chat.<br /><em>Same rules.</em></h1>
           <p class="summary">
-            Give your AI coding agent a live map of the repo. Catch duplicate logic, risky rewrites
-            and broken module boundaries before you merge.
+            Install once. CodeGuard briefs your agent on the architecture that already exists,
+            watches the repo and catches duplicate logic, risky rewrites and broken module
+            boundaries before you merge.
           </p>
           <div class="actions">
             <button class="command" title="Copy command">
-              <code>npx codeguard-dev check</code>
+              <code>npx codeguard-agent enable</code>
               <svg aria-hidden="true"><use href="#duplicate" /></svg>
             </button>
-            <a id="watch" class="text-link" href="assets/codeguard-launch.mp4">
+            <a id="watch" class="text-link" href="assets/codeguard-brag.mp4">
               <svg aria-hidden="true" viewBox="0 0 22 22">
                 <circle
                   cx="11"
@@ -86,10 +87,14 @@
                 />
                 <path d="m9 7 6 4-6 4Z" fill="currentColor" />
               </svg>
-              Watch the film
+              Watch the brag
             </a>
+            <a class="text-link" href="assets/codeguard-launch.mp4">36s checkout demo</a>
           </div>
-          <p class="note">Run in a trusted Git project. No API key required.</p>
+          <p class="note">
+            Preview with <code>enable --dry-run</code>. Run in a trusted Git project with Node.js
+            20+. No API key required.
+          </p>
         </div>
         <img
           class="diagram"
@@ -100,7 +105,7 @@
         />
       </section>
       <div class="wrap agents">
-        <p class="label">Agent guides</p>
+        <p class="label">Agent hooks and guides</p>
         <ul>
           <li>Codex</li>
           <li>Claude Code</li>
@@ -115,8 +120,9 @@
           <p class="label">Checkout demo</p>
           <h2 id="case-title">One discount.<br />Two copies.</h2>
           <p>
-            The agent adds a discount to the checkout screen. The orders service already calculates
-            it. CodeGuard points to the original function and a new database import in the UI.
+            A fresh chat adds a discount by copying the pricing function and importing prices
+            straight from the database. CodeGuard&apos;s local scan points to the original
+            implementation and flags the boundary.
           </p>
           <p>
             Reusing <code>quote(prices, true)</code> clears both signals. Run your tests to verify
@@ -136,7 +142,7 @@
             loading="lazy"
             width="1200"
             height="660"
-            alt="The five-file checkout scan goes from two items to review to zero after reusing the quote function."
+            alt="POV: a new chat forgets the pricing rule and copies the function. CodeGuard flags the duplicate and a forbidden database import. Reusing quote(prices, true) clears both findings."
           />
           <div id="output" hidden>
             <p>5 source files · 2 items to review</p>
@@ -147,7 +153,7 @@
             <p>After the fix · 0 items to review</p>
           </div>
           <figcaption>
-            <span>First scan without a policy</span>
+            <span>POV: new chat, new function · first scan without a policy</span>
             <button id="toggle" hidden>Read as text</button>
           </figcaption>
         </figure>
@@ -155,31 +161,37 @@
 
       <section id="workflow" class="wrap workflow" aria-labelledby="workflow-title">
         <p class="label">Quick start</p>
-        <h2 id="workflow-title">From first scan to pull request.</h2>
+        <h2 id="workflow-title">From first command to pull request.</h2>
         <p>
-          Start in a Git project with a
+          Start in a Git project with
           <a href="https://github.com/siddhantrparmar007-cmyk/CodeGuard#try-it-in-a-git-project"
-            >supported Node.js version</a
+            >Node.js 20+ and Git</a
           >. Review the generated map and choose which boundaries your team wants to enforce.
         </p>
         <ol>
           <li>
             <div>
-              <h3>Set up once</h3>
-              <p>Create a map, configuration and agent guide. Commit the files you approve.</p>
+              <h3>Enable once</h3>
+              <p>
+                Create a map, guide, local monitor and selected agent hooks. Preview every write
+                with <code>enable --dry-run</code>.
+              </p>
             </div>
             <button class="command" title="Copy command">
-              <code>npx codeguard-dev init</code>
+              <code>npx codeguard-agent enable</code>
               <svg aria-hidden="true"><use href="#duplicate" /></svg>
             </button>
           </li>
           <li>
             <div>
-              <h3>Start a session</h3>
-              <p>Show the agent your decisions, relevant files and current changes.</p>
+              <h3>Keep coding</h3>
+              <p>
+                New chats get an architecture briefing. Edits and external saves trigger fresh local
+                scans; <code>status</code> shows the latest.
+              </p>
             </div>
             <button class="command" title="Copy command">
-              <code>npx codeguard-dev context --changes</code>
+              <code>npx codeguard-agent status</code>
               <svg aria-hidden="true"><use href="#duplicate" /></svg>
             </button>
           </li>
@@ -189,21 +201,24 @@
               <p>Inspect staged edits for scope, removed exports and policy violations.</p>
             </div>
             <button class="command" title="Copy command">
-              <code>npx codeguard-dev review --staged</code>
+              <code>npx codeguard-agent review --staged</code>
               <svg aria-hidden="true"><use href="#duplicate" /></svg>
             </button>
           </li>
         </ol>
         <div class="automation">
           <div>
-            <h3>Want checks to run automatically?</h3>
-            <p>Set up agent hooks for local feedback and a required CI check for approved rules.</p>
+            <h3>Local feedback is automatic</h3>
+            <p>
+              Add <code>--pre-commit</code> for staged checks and a protected trusted-base CI
+              workflow for enforceable rules. Local feedback stays advisory.
+            </p>
           </div>
           <a
             class="text-link"
             href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/blob/main/docs/AUTOMATION.md"
           >
-            Read the automation guide <svg aria-hidden="true"><use href="#arrow" /></svg>
+            See what runs automatically <svg aria-hidden="true"><use href="#arrow" /></svg>
           </a>
         </div>
       </section>
@@ -211,7 +226,7 @@
     <footer class="wrap">
       <a class="brand" href="./"><span>CodeGuard</span></a>
       <nav aria-label="Resources">
-        <a href="https://www.npmjs.com/package/codeguard-dev">npm</a>
+        <a href="https://www.npmjs.com/package/codeguard-agent">npm</a>
         <a href="https://github.com/siddhantrparmar007-cmyk/CodeGuard/blob/main/docs/LANGUAGES.md"
           >Languages</a
         >
@@ -224,7 +239,7 @@
       </nav>
     </footer>
     <div id="message" role="status"></div>
-    <dialog aria-label="CodeGuard launch film">
+    <dialog aria-label="CodeGuard brag film">
       <form method="dialog">
         <button autofocus>Close <span aria-hidden="true">×</span></button>
       </form>
@@ -232,10 +247,10 @@
         controls
         preload="none"
         playsinline
-        poster="assets/launch.jpg"
-        src="assets/codeguard-launch.mp4"
+        poster="assets/brag.jpg"
+        src="assets/codeguard-brag.mp4"
       >
-        <a href="assets/codeguard-launch.mp4">Download the film</a>
+        <a href="assets/codeguard-brag.mp4">Download the film</a>
       </video>
     </dialog>
     <script type="module">

@@ -33,3 +33,50 @@ jobs:
       - run: node dist/cli.js --help
       - run: node dist/cli.js context --format json
       - run: node dist/cli.js review --staged
+
+  # Build with the contributor toolchain, then run only the installed CLI on
+  # the first release of each supported even-numbered Node line.
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.0.0', '22.0.0', '24.0.0']
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Pack and install outside the source tree
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm build
+          mkdir "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/consumer"
+          pnpm pack --pack-destination "$RUNNER_TEMP/artifacts"
+          npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP"/artifacts/*.tgz
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Exercise the packaged CLI on its supported runtime
+        run: |
+          cli="$RUNNER_TEMP/consumer/node_modules/.bin/codeguard"
+          cp -R examples/checkout "$RUNNER_TEMP/checkout"
+          cd "$RUNNER_TEMP/checkout"
+          git init -q
+          echo 'def existing(): return 1' > src/helpers.py
+          "$cli" check --require-config
+          "$cli" context --changes --format json
+          trap '"$cli" disable' EXIT
+          "$cli" enable --monitor-only
+          "$cli" doctor
+          echo "import '../db/prices.js'" >> src/ui/total.ts
+          code=0
+          "$cli" review --scope 'src/**' --format json > "$RUNNER_TEMP/review.json" || code=$?
+          test "$code" = 1
+          grep -q 'architecture.forbidden-import' "$RUNNER_TEMP/review.json"

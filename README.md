@@ -2,32 +2,34 @@
 
 [![CodeGuard CI](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml)
 
-**[New chat. Same rules.](https://siddhantrparmar007-cmyk.github.io/CodeGuard/)** CodeGuard gives your coding agent a fresh map of the repo and the decisions behind it. Its local CLI flags duplicate logic, reviews Git changes for risky rewrites and checks the boundaries your team approved. No API key required.
+**[New chat. Same rules.](https://siddhantrparmar007-cmyk.github.io/CodeGuard/)** CodeGuard is a local-first companion for AI coding agents. Install it once. It briefs new sessions on your architecture, watches the repo for changes, and flags duplicate logic, forbidden imports and risky rewrites before they spread. No API key required.
 
-![CodeGuard flags a database import and a copied pricing function in checkout. A developer reuses the quote service and reruns the scan. Both warnings clear.](assets/checkout.gif)
+![POV: a new chat forgets the pricing rule, copies the function and imports the database. CodeGuard flags both findings, the developer reuses quote(prices, true), and the scan clears.](assets/checkout.gif)
 
-[Watch the 36-second demo](https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/codeguard-launch.mp4) · [Try it](#try-it-in-a-git-project) · [Checkout example](examples/checkout) · [Automate checks](docs/AUTOMATION.md) · [What it can miss](docs/LIMITATIONS.md)
+[Watch the 27-second brag film](https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/codeguard-brag.mp4) · [Try it](#try-it-in-a-git-project) · [What runs automatically](#what-enable-sets-up) · [Checkout example](examples/checkout) · [Agent compatibility](docs/AGENT_COMPATIBILITY.md) · [What it can miss](docs/LIMITATIONS.md)
 
 ## Try it in a Git project
 
 Run a read-only scan from a trusted Git project. No configuration or build step required.
 
 ```sh
-npx codeguard-dev check
+npx codeguard-agent check
 ```
 
-To save the project map and set up your agent, run
+Turn on automatic mode with one command:
 
 ```sh
-npx codeguard-dev init
+npx codeguard-agent enable
 ```
 
-Use `init --dry-run` to preview all writes. The [npm package](https://www.npmjs.com/package/codeguard-dev) requires Git and Node.js 22.20+ on the 22 line, 24.8+ on the 24 line, or 26+. The examples use `codeguard` for the installed CLI. With npx, replace it with `npx codeguard-dev`.
+`enable` creates the project map, guide and agent files, starts a local background monitor and configures hooks for the agents it finds. Preview every write first with `npx codeguard-agent enable --dry-run`. Check what is active with `npx codeguard-agent status` or `npx codeguard-agent doctor`, and stop everything CodeGuard started with `npx codeguard-agent disable`.
+
+The [npm package](https://www.npmjs.com/package/codeguard-agent) requires Git and **Node.js 20.0.0 or later**. Node 20 is end-of-life upstream, so use a maintained Node release for new projects. The installed executable is `codeguard`; with npx, use `npx codeguard-agent`. Earlier releases used the package name `codeguard-dev`; those installs keep working, and new releases ship as `codeguard-agent`.
 
 <details>
 <summary>Build the local package from this source tree</summary>
 
-With Git, a supported Node.js version and pnpm 11.25.0, run these commands from the CodeGuard checkout.
+Building and testing this repository needs Git, Node.js 22.12 or later (CI uses 22.20+, 24.8+ and 26) and pnpm 11.25.0. The installed CLI runs on Node.js 20.0.0 or later. Run these commands from the CodeGuard checkout.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -39,38 +41,68 @@ For repeated use, install the tarball that `pnpm pack` prints with `npm install 
 
 </details>
 
+## What `enable` sets up
+
+Install adds the CLI. `enable` turns on the automatic parts and shows exactly what it changed. CodeGuard keeps its private automation state outside the worktree, never edits your code, never approves a policy or map and never runs project scripts.
+
+| Runs automatically    | What it does                                                                                                                 | Honest limits                                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Local file monitor    | Watches the worktree, debounces rapid edits, checks Git and rescans incrementally. Detects adds, edits, deletes and renames. | Native watchers can miss events; a 30-second reconcile catches many of them. A stopped process can miss changes.                         |
+| Session briefing      | Agent hooks deliver a compact briefing on session start and context compaction where the client supports those events.       | Hooks need the client to trust them. Only Codex and Claude Code were checked against real client parsers; no live model session was run. |
+| Edit feedback         | Hooks run a fresh review after matching edit tools and report new or cleared findings. Existing warnings are not repeated.   | Shell writes, unsupported tools and other editors can bypass the hook. The monitor still notices file changes.                           |
+| Optional staged check | `enable --pre-commit` installs a local `pre-commit` hook that runs `codeguard review --staged`.                              | Only in the default hooks directory of a standalone worktree. Preserves existing hooks. Local hooks can be skipped.                      |
+| Enforcement in CI     | A separate required workflow runs `codeguard review --trusted-base <sha>` with an independent CLI and approved policy.       | You configure and protect the workflow and the base commit. See [ADR 4](docs/decisions/0004-policy-comparison.md).                       |
+
+Still manual: approving architecture decisions, refreshing the map with `codeguard map --write`, running application tests, trusting hook commands in your agent, and publishing a mandatory CI check. Feedback from the monitor and hooks is advisory. A required trusted-base CI check is the enforcement point.
+
+Useful controls:
+
+```sh
+npx codeguard-agent enable --dry-run                     # preview setup
+npx codeguard-agent enable --agents codex,claude         # choose clients; detected clients are included
+npx codeguard-agent enable --monitor-only                # no agent hooks
+npx codeguard-agent enable --pre-commit                  # also review staged edits on local commit
+npx codeguard-agent enable --scope "src/checkout/**"     # focus automatic review scope
+npx codeguard-agent status                               # monitor state, hooks, last automatic scan
+npx codeguard-agent doctor                               # check for problems; exit 1 when attention is needed
+npx codeguard-agent disable                              # stop monitor and remove hooks CodeGuard owns
+```
+
+`enable` is safe to repeat and preserves existing instructions and settings. See [automation details](docs/AUTOMATION.md) and the [agent compatibility matrix](docs/AGENT_COMPATIBILITY.md) for the exact events each client supports.
+
 ## Give this to your coding agent
 
-**CodeGuard runs on demand.** Setup writes project guidance. There is no background watcher or built-in `/codeguard` command. For automatic feedback, [configure Codex or Claude Code hooks](docs/AUTOMATION.md) to refresh context at session start and review matching edits. Use a [required CI check](#enforce-rules-in-ci) to enforce approved rules before merging.
-
-Copy this block into your coding agent. Remove any agents you don't use from the setup command. Initialization preserves existing files.
+If hooks are configured, a fresh session receives the briefing without a manual command. For clients or workflows where hooks are unavailable or declined, copy this block into your coding agent. Remove any agents you don't use from the setup command.
 
 ```text
 Use CodeGuard in this Git project. If it hasn't been set up yet, run
-  npx codeguard-dev init --agents codex,claude,gemini,cursor,copilot
+  npx codeguard-agent enable --agents codex,claude,gemini,cursor,copilot
 
 Before editing, run
-  npx codeguard-dev context --changes
+  npx codeguard-agent context --changes
 
 Read the relevant decisions and contracts. Find the existing implementation
 and reuse it where possible. Keep the change focused. Ask before changing
 architecture rules or public interfaces.
 
 After editing, run the relevant tests and both checks
-  npx codeguard-dev check
-  npx codeguard-dev review
+  npx codeguard-agent check
+  npx codeguard-agent review
 
 Tell me what changed, which tests passed, what you skipped and which
 warnings need my attention.
 ```
 
-| When                       | Command                                     | What you get                                                                           |
-| -------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Starting a new chat        | `codeguard context --changes`               | Purpose, decisions, live project map, recorded conventions and unfinished work         |
-| Finding code to reuse      | `codeguard context --focus src/ui/total.ts` | Nearby exported functions, imports and callers with line numbers                       |
-| Checking a small feature   | `codeguard review --scope "src/ui/**"`      | Unexpected edits, rewrites, export changes, weaker tests and newly added dependencies  |
-| Checking the whole project | `codeguard check`                           | Duplicate functions, import cycles, unresolved local imports and configured violations |
-| Before committing          | `codeguard review --staged`                 | Review of the index, independent of later worktree edits                               |
+| When                       | Command                                                     | What you get                                                                           |
+| -------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Starting a new chat        | `codeguard context --changes`                               | Purpose, decisions, live project map, recorded conventions and unfinished work         |
+| Finding code to reuse      | `codeguard context --query "member discount"`               | Implementations ranked by name and lexical matches in source and paths                 |
+| Inspecting one file        | `codeguard context --focus src/ui/total.ts`                 | Nearby exported functions, imports and callers with line numbers                       |
+| Checking a small feature   | `codeguard review --scope "src/ui/**"`                      | Unexpected edits, rewrites, export changes, weaker tests and newly added dependencies  |
+| Checking the whole project | `codeguard check`                                           | Duplicate functions, import cycles, unresolved local imports and configured violations |
+| Before committing          | `codeguard review --staged`                                 | Review of the index, independent of later worktree edits                               |
+| Automatic setup            | `codeguard enable`                                          | Guide, map, local monitor and selected agent hooks                                     |
+| Health and cleanup         | `codeguard status`, `codeguard doctor`, `codeguard disable` | Whether automation is running, last scan, hook states and a clean stop                 |
 
 ## One feature, two mistakes
 
@@ -101,11 +133,11 @@ CodeGuard · 5 source files · 0 items to review
 No issues found by the available static checks.
 ```
 
-Run the checkout tests to confirm behavior. The [automated scenarios](tests/integration/cli.test.ts) also exercise an approved boundary, a rewritten delivery service, a renamed copy, a fresh session, a clean edit and an attempt to weaken policy.
+Run the checkout tests to confirm behavior. The [automated scenarios](tests/integration/cli.test.ts) also exercise an approved boundary, a rewritten delivery service, a renamed copy, a fresh session, a clean edit and an attempt to weaken policy. The [monitor test](tests/integration/monitor.test.ts) runs the real worker: enable once, edit outside the agent, see the finding, fix it, start a fresh session and disable cleanly.
 
 ## Enforce rules in CI
 
-- **Guide** an agent through `.codeguard/GUIDE.md`, the live map and decision records. `init` infers directories without inventing prohibitions. Inspect `codeguard map` before `codeguard map --write`. Refreshing a map never approves a policy.
+- **Guide** an agent through `.codeguard/GUIDE.md`, the live map and decision records. `init` and `enable` infer directories without inventing prohibitions. Inspect `codeguard map` before `codeguard map --write`. Refreshing a map never approves a policy, and the automatic monitor never writes the map or policy.
 - **Investigate** potential issues with file and line evidence. Large rewrites, structural similarities and complexity need judgment. By default warnings do not fail the build.
 - **Enforce** approved restrictions with a required check. The [example policy](examples/checkout/codeguard.config.json) limits UI imports, specifies the public orders file and protects the `quote` export. A direct UI-to-database import now produces `architecture.forbidden-import` and exit 1.
 
@@ -119,10 +151,10 @@ Changing or deleting an existing policy raises `policy.changed`. The previous ru
 
 ## Agents, languages and safety
 
-The shared guide supports [Codex](https://developers.openai.com/codex/guides/agents-md/) via `AGENTS.md`, [Claude Code](https://code.claude.com/docs/en/memory) via `CLAUDE.md`, [Gemini CLI](https://geminicli.com/docs/cli/gemini-md/) via `GEMINI.md`, [Cursor](https://cursor.com/docs/context/rules) via `.cursor/rules/codeguard.mdc` and [Copilot](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) via `.github/copilot-instructions.md`. Other agents can use Markdown or JSON directly.
+The shared guide supports [Codex](https://developers.openai.com/codex/guides/agents-md/) via `AGENTS.md`, [Claude Code](https://code.claude.com/docs/en/memory) via `CLAUDE.md`, [Gemini CLI](https://geminicli.com/docs/cli/gemini-md/) via `GEMINI.md`, [Cursor](https://cursor.com/docs/context/rules) via `.cursor/rules/codeguard.mdc` and [Copilot](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) via `.github/copilot-instructions.md`. Other agents can use Markdown or JSON directly. Local hooks are available for all five where their official hook events allow it; check the [compatibility matrix](docs/AGENT_COMPATIBILITY.md) for differences and permissions.
 
-**JavaScript and TypeScript** have the deepest review checks. Python, Go, Java, Ruby, Rust, PHP, C, C++, Bash and CSS also support local dependency analysis. Another 31 languages and formats have directory maps. Add custom file patterns and explicit cross-service links as needed. See [language coverage](docs/LANGUAGES.md).
+**JavaScript and TypeScript** have the deepest review checks. Python, Go, Java, C#, Ruby, Rust, PHP, C, C++, Bash and CSS also support local dependency analysis. Another 30 languages and formats have directory maps. Add custom file patterns and explicit cross-service links as needed. See [language coverage](docs/LANGUAGES.md), [duplicate evaluation](docs/EVALUATION.md) and [performance measurements](docs/PERFORMANCE.md).
 
 Static inspection runs locally and never runs project scripts. Approved commands, npm audit and Gitleaks require explicit `check --allow-exec` authorization. Read the [security model](docs/SECURITY.md) first. CodeGuard cannot prevent file edits, prove a rewrite is unnecessary or guarantee security.
 
-[Architecture](docs/ARCHITECTURE.md) · [Capability audit](docs/CAPABILITIES.md) · [Progress](docs/PROGRESS.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Architecture](docs/ARCHITECTURE.md) · [Automation](docs/AUTOMATION.md) · [Capability audit](docs/CAPABILITIES.md) · [Progress](docs/PROGRESS.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

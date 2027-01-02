@@ -10,12 +10,27 @@ export function structuralHash(body: ts.Block) {
     nodes++
     hash.update('(' + node.kind)
     if (ts.isIdentifier(node)) {
-      if (parent && ts.isPropertyAccessExpression(parent) && parent.name === node)
+      // Different helpers, data fields and string keys can change what otherwise
+      // identical code does. Normalize renamed variables, keep these anchors.
+      if (
+        parent &&
+        (((ts.isPropertyAccessExpression(parent) || ts.isPropertyAssignment(parent)) &&
+          parent.name === node) ||
+          ((ts.isCallExpression(parent) || ts.isNewExpression(parent)) &&
+            parent.expression === node))
+      )
         hash.update('.' + node.text)
       else {
         if (!ids.has(node.text)) ids.set(node.text, ids.size)
         hash.update('#' + ids.get(node.text))
       }
+    }
+    if (
+      ts.isStringLiteralLike(node) ||
+      ts.isRegularExpressionLiteral(node) ||
+      ts.isTemplateLiteralToken(node)
+    ) {
+      hash.update(':' + node.text.length + ':' + node.text)
     }
     if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node))
       hash.update('op' + node.operator)

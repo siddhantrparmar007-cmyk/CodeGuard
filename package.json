@@ -1,9 +1,9 @@
 {
-  "name": "codeguard-dev",
-  "version": "0.3.1",
+  "name": "codeguard-agent",
+  "version": "0.4.0",
   "description": "Keep AI coding agents aligned across sessions with local architecture checks, duplicate detection and Git review for risky rewrites.",
   "license": "MIT",
-  "homepage": "https://github.com/siddhantrparmar007-cmyk/CodeGuard#readme",
+  "homepage": "https://siddhantrparmar007-cmyk.github.io/CodeGuard/",
   "bugs": {
     "url": "https://github.com/siddhantrparmar007-cmyk/CodeGuard/issues"
   },
@@ -29,23 +29,24 @@
     "dist",
     "docs",
     "assets/checkout.gif",
+    "assets/brag.jpg",
     "examples/checkout",
     "examples/ci.yml",
     "CHANGELOG.md"
   ],
   "engines": {
-    "node": "^22.20.0 || ^24.8.0 || >=26.0.0"
+    "node": ">=20.0.0"
   },
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --testTimeout=20000",
+    "test": "pnpm build && vitest run --testTimeout=20000",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
     "codeguard": "node dist/cli.js",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm codeguard check --require-config"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm codeguard check --require-config"
   },
   "dependencies": {
     "@vscode/tree-sitter-wasm": "0.3.1",

@@ -36,7 +36,7 @@ jobs:
         run: |
           mkdir -p _site/assets
           cp site/index.html site/style.css site/layers.svg _site/
-          cp assets/{codeguard.png,checkout.gif,codeguard-launch.mp4,launch.jpg} _site/assets/
+          cp assets/{codeguard.png,checkout.gif,codeguard-launch.mp4,launch.jpg,codeguard-brag.mp4,brag.jpg} _site/assets/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

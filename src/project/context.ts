@@ -1,6 +1,6 @@
 import { CONFIG_FILE, type Config } from '../config/index.js'
 import { prose, quote } from '../core/text.js'
-import { languageCoverage } from '../core/languages.js'
+import { language, languageCoverage } from '../core/languages.js'
 import type { Change, Check, Graph, Reader } from '../core/types.js'
 import {
   ARCH_FILE,
@@ -28,6 +28,70 @@ function sharedFiles(graph: Graph) {
     .slice(0, 5)
 }
 
+function queryMatches(query: string | undefined, graph: Graph, read: Reader) {
+  const terms = new Set(
+    query
+      ?.toLowerCase()
+      .match(/[\p{L}\p{N}]{3,}/gu)
+      ?.slice(0, 12),
+  )
+  const scores = new Map<string, number>()
+  if (terms.size) {
+    // Read at most 128 source prefixes. Return paths and declarations only.
+    let remaining = 128
+    for (const path of graph.files) {
+      const name = path.toLowerCase()
+      const prefix = remaining-- > 0 ? read(path)?.slice(0, 16000).toLowerCase() : ''
+      let score = 0
+      for (const term of terms) {
+        if (name.includes(term)) score += 3
+        if (prefix?.includes(term)) score++
+      }
+      if (score) scores.set(path, score)
+    }
+  }
+  return { terms, scores }
+}
+
+function nearbyImplementations(
+  graph: Graph,
+  changes: Change[] | undefined,
+  focus: string | undefined,
+  matches: ReturnType<typeof queryMatches>,
+) {
+  const selected = new Set(focus ? [focus] : changes?.map((c) => c.path))
+  const related = new Set<string>()
+  if (selected.size) {
+    for (const { from, to } of graph.edges) {
+      if (selected.has(from)) related.add(to)
+      if (selected.has(to)) related.add(from)
+    }
+  }
+  if (matches.terms.size) {
+    const results = (graph.implementations ?? []).filter(
+      (i) => !focus || selected.has(i.path) || related.has(i.path),
+    )
+    const ranked = results
+      .map((i) => {
+        const name = i.name.toLowerCase()
+        const hits = [...matches.terms].filter((t) => name.includes(t)).length
+        return { item: i, score: hits * 5 + (matches.scores.get(i.path) ?? 0) }
+      })
+      .filter((r) => r.score > 0)
+    ranked.sort((a, b) => b.score - a.score)
+    return ranked.slice(0, 12).map((r) => r.item)
+  }
+  const first: NonNullable<Graph['implementations']> = []
+  const nearby: typeof first = []
+  const other: typeof first = []
+  for (const item of graph.implementations ?? []) {
+    const group = selected.has(item.path) ? first : related.has(item.path) ? nearby : other
+    if (group.length < 12) group.push(item)
+    if (first.length === 12) break
+  }
+  return [...first, ...nearby, ...(focus ? [] : other)].slice(0, 12)
+}
+
 export function projectContext(
   paths: string[],
   read: Reader,
@@ -37,7 +101,9 @@ export function projectContext(
   changes?: Change[],
   focus?: string,
   policy?: Check,
+  query?: string,
 ) {
+  const matches = queryMatches(query, graph, read)
   const modules = summarize(graph)
   const project = inspectProject(paths, read)
   const saved = read(MAP_FILE)?.replace(/\r\n/g, '\n')
@@ -49,8 +115,6 @@ export function projectContext(
   const boundaryChecks = enforcement(config)
   const boundaries = layerRules(config)
   const related = focus ? graph.edges.filter((e) => e.from === focus || e.to === focus) : []
-  const relevant = new Set(related.flatMap((e) => [e.from, e.to]))
-  if (focus) relevant.add(focus)
   const currentWork = prose(
     read('docs/PROGRESS.md')?.match(/^## +(?:Current work|Next session)\s*\r?\n+([^\r\n]+)/im)?.[1],
   )
@@ -94,9 +158,7 @@ export function projectContext(
       checks: enabledChecks(config),
     },
     inferred: {
-      implementations: (graph.implementations ?? [])
-        .filter((item) => !focus || relevant.has(item.path))
-        .slice(0, 12),
+      implementations: nearbyImplementations(graph, changes, focus, matches),
       languages: languageCoverage(graph.files, true),
       sharedFiles: sharedFiles(graph),
       sourceCount: graph.files.length,
@@ -174,9 +236,12 @@ export function contextMarkdown(context: ReturnType<typeof projectContext>) {
     `${inferred.sourceCount} source files · ${inferred.resolvedImports} local imports · ${inferred.moduleCount} directories · saved map ${inferred.mapState}`,
     `${inferred.coverageWarnings} coverage warnings · ${inferred.violations === null ? 'boundaries unchecked' : inferred.violations + ' forbidden imports'}`,
     ...inferred.modules.map(moduleLine),
-    ...inferred.implementations.map(
-      (i) => '- Existing export ' + quote(i.name) + ' · ' + quote(i.path + ':' + i.line),
-    ),
+    ...inferred.implementations.map((i) => {
+      const lang = language(i.path)
+      const label =
+        lang === 'TypeScript' || lang === 'JavaScript' ? 'Existing export' : 'Existing declaration'
+      return '- ' + label + ' ' + quote(i.name) + ' · ' + quote(i.path + ':' + i.line)
+    }),
     ...(inferred.sharedFiles.length
       ? [
           '',

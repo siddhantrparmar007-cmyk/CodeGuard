@@ -1,14 +1,18 @@
 import { posix } from 'node:path'
+import { matchesGlob } from '../core/glob.js'
 import { CONFIG_FILE, type Config } from '../config/index.js'
 import type { Finding, Graph, Reader } from '../core/types.js'
 import { language, supportsImports } from '../core/languages.js'
 import type { Inventory } from './dependencies.js'
+import { CSharpIndex } from './csharp.js'
 import { parseDependencies } from './tree.js'
 import { resolveImport } from './resolution.js'
 import { parseSource } from './syntax.js'
 import { checkContracts } from './contracts.js'
 import { reviewSource } from './changes.js'
 import { findCycles } from './quality.js'
+import type { createAnalysisCache } from './cache.js'
+export { createAnalysisCache } from './cache.js'
 
 type Edge = Graph['edges'][number]
 
@@ -44,7 +48,7 @@ function boundaryCheck(
   const memberships = new Map(
     files.map((file) => [
       file,
-      layers.filter((layer) => layer.patterns.some((p) => posix.matchesGlob(file, p))),
+      layers.filter((layer) => layer.patterns.some((p) => matchesGlob(file, p))),
     ]),
   )
   const active = new Set(
@@ -113,7 +117,7 @@ function boundaryCheck(
       if (
         target.publicFiles &&
         !sources.includes(target) &&
-        !target.publicFiles.some((p) => posix.matchesGlob(to, p))
+        !target.publicFiles.some((p) => matchesGlob(to, p))
       )
         return violation(
           `External callers of "${target.name}" must use ${target.publicFiles.join(', ')}.`,
@@ -136,15 +140,16 @@ export async function analyze(
   changed?: ReadonlySet<string>,
   baseline?: Reader,
   previous?: Reader,
+  cache?: ReturnType<typeof createAnalysisCache>,
 ): Promise<Graph> {
   const { architecture, checks, include, exclude } = config
   const inventory = new Set(paths)
   const files = [...inventory]
     .filter(
       (path) =>
-        (language(path) || config.mapOnly.some((p) => posix.matchesGlob(path, p))) &&
-        include.some((p) => posix.matchesGlob(path, p)) &&
-        !exclude.some((p) => posix.matchesGlob(path, p)),
+        (language(path) || config.mapOnly.some((p) => matchesGlob(path, p))) &&
+        include.some((p) => matchesGlob(path, p)) &&
+        !exclude.some((p) => matchesGlob(path, p)),
     )
     .sort()
   const sources = new Set(files)
@@ -158,7 +163,7 @@ export async function analyze(
     group.push(path)
     byDirectory.set(dir, group)
   }
-  const snapshot: Inventory = { files: inventory, read, byDirectory }
+  const snapshot: Inventory = { files: inventory, read, byDirectory, csharp: new CSharpIndex() }
   const mapped = new Map<string, string[]>()
   function connect(edge: Edge) {
     edges.push(edge)
@@ -217,10 +222,10 @@ export async function analyze(
           line,
           severity: 'warning',
           confidence: 'potential',
-          evidence: `Function body matches ${match.path}:${match.line} ${exact ? method : 'after normalizing identifiers and literal values'}.`,
-          explanation: 'These implementations could drift independently.',
-          suggestion:
-            'Compare their responsibilities and tests before deciding whether to reuse one.',
+          evidence: `Function body matches ${match.path}:${match.line} ${exact ? method : 'after normalizing identifier patterns and numeric literals'}.`,
+          explanation:
+            'Two copies of one rule can diverge. Similar code can also serve different purposes.',
+          suggestion: `Inspect ${match.path}:${match.line} and its tests. Reuse it only if the inputs, behavior and ownership agree.`,
         })
       }
     }
@@ -244,17 +249,18 @@ export async function analyze(
       continue
     }
     let parsed
+    let inspected: ReturnType<typeof parseSource> | undefined
     try {
       if (lang !== 'JavaScript' && lang !== 'TypeScript') {
-        const { dependencies, errorLine, bodies } = await parseDependencies(
-          lang,
-          from,
-          text,
-          snapshot,
-          checks.duplication,
-        )
+        const {
+          dependencies,
+          errorLine,
+          bodies,
+          implementations: names,
+        } = await parseDependencies(lang, from, text, snapshot, checks.duplication)
         if (errorLine) gap(from, 'syntax', errorLine)
         else compareBodies(from, bodies, 'after normalizing line endings')
+        for (const entry of names) implementations.push({ path: from, ...entry })
         for (const ref of dependencies) {
           if ('target' in ref && sources.has(ref.target))
             connect({ from, to: ref.target, line: ref.line })
@@ -267,7 +273,12 @@ export async function analyze(
         }
         continue
       }
-      parsed = parseSource(from, text, checks.duplication, !!changed?.has(from))
+      if (previous && changed?.has(from))
+        inspected = parseSource(from, text, checks.duplication, true)
+      parsed =
+        inspected ??
+        cache?.parse(from, text, checks.duplication) ??
+        parseSource(from, text, checks.duplication)
     } catch (error) {
       if (!(error instanceof RangeError)) throw error
       gap(from, 'complexity')
@@ -298,12 +309,16 @@ export async function analyze(
     if (parsed.errorLine) continue
     for (const entry of parsed.declarations.slice(0, 5))
       implementations.push({ path: from, ...entry })
-    if (previous && changed?.has(from))
-      findings.push(...reviewSource(from, parsed, previous, checks.maxComplexity))
+    if (previous && inspected)
+      findings.push(...reviewSource(from, inspected, previous, checks.maxComplexity))
     if (checks.unusedExports && !likelyEntry(from)) declarations.set(from, parsed.declarations)
     compareBodies(from, parsed.bodies, 'after printing without comments')
   }
 
+  for (const { from, line, to } of snapshot.csharp.resolve()) {
+    if (to) connect({ from, line, to })
+    else if (checks.resolution) gap(from, 'unsupported', line)
+  }
   for (const [label, paths] of mapped)
     findings.push({
       path: paths[0] ?? CONFIG_FILE,
@@ -340,8 +355,8 @@ export async function analyze(
       if (
         !inventory.has(path) &&
         (language(path) === 'JavaScript' || language(path) === 'TypeScript') &&
-        include.some((p) => posix.matchesGlob(path, p)) &&
-        !exclude.some((p) => posix.matchesGlob(path, p))
+        include.some((p) => matchesGlob(path, p)) &&
+        !exclude.some((p) => matchesGlob(path, p))
       )
         findings.push(...reviewSource(path, undefined, previous, checks.maxComplexity))
     }

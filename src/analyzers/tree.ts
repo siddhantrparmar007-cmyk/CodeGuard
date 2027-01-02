@@ -62,6 +62,13 @@ const parsers: Record<LanguageName, [string, Extract]> = {
   Ruby: ['ruby', ruby],
   Go: ['go', go],
   Java: ['java', java],
+  'C#': [
+    'c-sharp',
+    (root, from, inventory) => {
+      inventory.csharp.collect(root, from)
+      return []
+    },
+  ],
   Rust: ['rust', rust],
   C: ['cpp', cpp],
   'C++': ['cpp', cpp],
@@ -73,27 +80,70 @@ const resolve = createRequire(import.meta.url).resolve
 let ready: Promise<void> | undefined
 const grammars = new Map<string, Promise<Language>>()
 
-function functionBodies(root: Node, language: LanguageName) {
-  const result: { line: number; hash: string }[] = []
-  const kinds = [
-    'function_definition',
-    'function_declaration',
-    'method_declaration',
-    'function_item',
-    'method',
-    'singleton_method',
-  ]
-  for (const node of root.descendantsOfType(kinds)) {
-    const body = node?.childForFieldName('body')
-    if (!body || !node || body.namedChildCount < 4 || body.endIndex - body.startIndex < 120)
+const functions = [
+  'function_definition',
+  'function_declaration',
+  'method_declaration',
+  'function_item',
+  'method',
+  'singleton_method',
+]
+const symbols = [
+  ...functions,
+  'class_definition',
+  'class_declaration',
+  'class_specifier',
+  'struct_specifier',
+  'record_declaration',
+  'struct_declaration',
+  'type_spec',
+  'struct_item',
+  'enum_item',
+  'class',
+]
+
+function symbolName(node: Node) {
+  // C/C++ names may be wrapped in pointer, function and qualified declarators.
+  let name = node.childForFieldName('name') ?? node.childForFieldName('declarator')
+  for (let i = 0; name && i < 8; i++) {
+    const nested = name.childForFieldName('name') ?? name.childForFieldName('declarator')
+    if (!nested) break
+    name = nested
+  }
+  if (!name || name.endIndex - name.startIndex > 96) return
+  const value = name.text
+  if (/^@?[\p{L}_][\p{L}\p{N}_]*[!?=]?$/u.test(value)) return value
+}
+
+function details(root: Node, language: LanguageName, duplication: boolean) {
+  const bodies: { line: number; hash: string }[] = []
+  const implementations: { line: number; name: string }[] = []
+  if (root.hasError || language === 'CSS') return { bodies, implementations }
+  for (const node of root.descendantsOfType(symbols)) {
+    if (!node) continue
+    const isFunction = functions.includes(node.type)
+    const body = isFunction ? node.childForFieldName('body') : null
+    if (isFunction && !body) continue
+    const line = node.startPosition.row + 1
+    if (implementations.length < 5) {
+      const name = symbolName(node)
+      if (name) implementations.push({ name, line })
+    }
+    if (!duplication) {
+      if (implementations.length === 5) break
       continue
+    }
+    if (!body || body.endIndex - body.startIndex < 120) continue
+    const statements =
+      language === 'Go' ? body.namedChildren.find((n) => n?.type === 'statement_list') : body
+    if (!statements || statements.namedChildren.filter((n) => n && !n.isExtra).length < 4) continue
     const hash = createHash('sha256')
       .update(language)
       .update(body.text.replace(/\r\n/g, '\n'))
       .digest('hex')
-    result.push({ line: node.startPosition.row + 1, hash })
+    bodies.push({ line, hash })
   }
-  return result
+  return { bodies, implementations }
 }
 
 export async function parseDependencies(
@@ -123,9 +173,11 @@ export async function parseDependencies(
       const errorLine = root.hasError
         ? (root.descendantsOfType('ERROR')[0]?.startPosition.row ?? 0) + 1
         : undefined
-      const bodies =
-        duplication && !errorLine && language !== 'CSS' ? functionBodies(root, language) : []
-      return { dependencies: extract(root, from, inventory), errorLine, bodies }
+      return {
+        dependencies: extract(root, from, inventory),
+        errorLine,
+        ...details(root, language, duplication),
+      }
     } finally {
       tree.delete()
     }

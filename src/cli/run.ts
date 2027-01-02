@@ -1,20 +1,25 @@
 import { readFileSync } from 'node:fs'
-import { analyze } from '../analyzers/index.js'
 import { CONFIG_FILE, ConfigError } from '../config/index.js'
 import { readFileSafe } from '../core/files.js'
 import { redact } from '../core/text.js'
-import { languageCoverage } from '../core/languages.js'
 import type { Reader } from '../core/types.js'
 import { repositoryRoot, reviewChanges, revision, workingFiles } from '../git/index.js'
-import { runIntegrations } from '../integrations/index.js'
 import { projectContext, contextMarkdown } from '../project/context.js'
 import { initialize, saveMap } from '../project/init.js'
 import { enabledChecks, inspectProject } from '../project/inspect.js'
-import { ARCH_FILE, MAP_FILE, documentationFindings, renderMap, summarize } from '../project/map.js'
-import { formatReport, makeReport, staticChecks, quickReport } from '../reporting/report.js'
+import { MAP_FILE, renderMap, summarize } from '../project/map.js'
+import {
+  activate,
+  automationLines,
+  automationStatus,
+  deactivate,
+  diagnosis,
+  selection,
+} from './automation.js'
+import { handleHook } from './feedback.js'
+import { formatReport, quickReport } from '../reporting/report.js'
 import { help, options, UsageError } from './options.js'
 import { selectPolicy } from './policy.js'
-import { scopeFindings } from './scope.js'
 
 function output(json: boolean, data: unknown, lines: string[], code = 0) {
   const text = json
@@ -31,6 +36,7 @@ export async function run(args: string[], cwd: string) {
   let json =
     args.includes('--format=json') ||
     args.some((a, i) => a === '--format' && args[i + 1] === 'json')
+  let hook = false
   try {
     const parsed = options(args)
     if (parsed.command === 'help') return { text: help, code: 0 }
@@ -43,7 +49,27 @@ export async function run(args: string[], cwd: string) {
       return { text: pkg.version, code: 0 }
     }
     const { command, values, selected } = parsed
+    hook = command === 'hook'
     const root = repositoryRoot(cwd)
+    if (command === 'hook' && selected?.[0]) return await handleHook(root, selected[0])
+    if (command === 'disable') {
+      const automation = await deactivate(root)
+      return output(
+        json,
+        { schemaVersion: 1, automation },
+        automationLines(automation, 'disable'),
+        automation.running ? 3 : 0,
+      )
+    }
+    if (command === 'doctor') {
+      const automation = automationStatus(root)
+      return output(
+        json,
+        { schemaVersion: 1, automation },
+        automationLines(automation, 'doctor'),
+        diagnosis(automation),
+      )
+    }
     const trusted = values['trusted-base']
     const review =
       command === 'review' || values.changes
@@ -63,7 +89,7 @@ export async function run(args: string[], cwd: string) {
     json =
       (values.format ?? (['check', 'review'].includes(command) ? config.report.format : 'text')) ===
       'json'
-    if (command === 'status' || command === 'init') {
+    if (command === 'status' || command === 'init' || command === 'enable') {
       const project = inspectProject(files, read)
       const overview = [
         `Project · ${project.technologies.join(', ') || 'no recognized source language'}${project.packageManager === 'unknown' ? '' : ' · ' + project.packageManager}`,
@@ -74,8 +100,10 @@ export async function run(args: string[], cwd: string) {
       ]
       if (command === 'status') {
         const checks = enabledChecks(config)
-        const history =
-          'No stored results. Checks are stateless. Run codeguard check for current findings.'
+        const automation = automationStatus(root)
+        const history = automation.enabled
+          ? 'See automation.lastScan for local monitor results.'
+          : 'No stored results. Checks are stateless. Run codeguard check for current findings.'
         return output(
           json,
           {
@@ -86,6 +114,7 @@ export async function run(args: string[], cwd: string) {
             checks,
             lastRun: null,
             history,
+            automation,
           },
           [
             initialized
@@ -93,13 +122,45 @@ export async function run(args: string[], cwd: string) {
               : 'CodeGuard uninitialized · using defaults',
             ...overview,
             'Enabled checks · ' + (checks.join(', ') || 'none'),
-            history,
+            ...automationLines(automation, 'status'),
           ],
         )
       }
+      const { analyze } = await import('../analyzers/index.js')
       const graph = await analyze(files, read, config)
       const modules = summarize(graph)
-      const result = initialize(root, config, modules, selected, !!values['dry-run'])
+      const dryRun = !!values['dry-run']
+      const chosen =
+        command === 'enable'
+          ? selection(root, selected, config.agents, !!values['monitor-only'])
+          : selected
+      const result = initialize(root, config, modules, chosen, dryRun)
+      if (command === 'enable' && chosen) {
+        const automation = await activate(root, chosen, {
+          dryRun,
+          preCommit: !!values['pre-commit'],
+          scope: values.scope,
+        })
+        return output(
+          json,
+          {
+            schemaVersion: 1,
+            dryRun,
+            project,
+            modules: modules.length,
+            findings: graph.findings,
+            actions: result.actions,
+            automation,
+          },
+          [
+            ...overview.slice(0, 1),
+            ...result.actions.map((a) => a.action + ' ' + a.path),
+            ...automationLines(automation, dryRun ? 'preview' : 'enable'),
+            'Review the generated guide and policy. External scanners and project scripts stay off.',
+          ],
+          dryRun ? 0 : diagnosis(automation),
+        )
+      }
       return output(
         json,
         {
@@ -123,10 +184,9 @@ export async function run(args: string[], cwd: string) {
       )
     }
 
-    const changed = review
-      ? new Set([...review.deleted, ...review.changes.map((c) => c.path)])
-      : undefined
-    const graph = await analyze(files, read, config, changed, policy.baseline, review?.previous)
+    const { scan, evaluate } = await import('./scan.js')
+    const snapshot = await scan(files, read, policy, review)
+    const { graph } = snapshot
     if (command === 'context') {
       const focus = values.focus?.replaceAll('\\', '/')
       if (focus !== undefined && !graph.files.includes(focus))
@@ -142,6 +202,7 @@ export async function run(args: string[], cwd: string) {
         review?.changes,
         focus,
         policy.check,
+        values.query,
       )
       return output(json, context, contextMarkdown(context))
     }
@@ -153,53 +214,11 @@ export async function run(args: string[], cwd: string) {
       return { text: 'Updated ' + MAP_FILE + '. Review the diff before committing.', code: 0 }
     }
 
-    // Adding or deleting a module can redirect an unchanged import.
-    const affected = new Set(
-      graph.edges
-        .filter((edge) => changed?.has(edge.to) && !changed.has(edge.from))
-        .map((edge) => edge.from),
-    )
-    const fullScan =
-      !changed ||
-      changed.has(CONFIG_FILE) ||
-      review?.changes.some((c) => /(^|\/)go\.mod$/.test(c.path))
-    const findings = graph.findings.filter(
-      (f) =>
-        fullScan ||
-        trusted !== undefined ||
-        f.rule.startsWith('contracts.') ||
-        f.path === CONFIG_FILE ||
-        f.rule === 'analysis.map-only' ||
-        changed?.has(f.path) ||
-        affected.has(f.path) ||
-        (review?.deleted.length && /^(architecture|resolution)\./.test(f.rule)),
-    )
-    if (config.checks.documentation && initialized) {
-      findings.push(...documentationFindings(map, read(MAP_FILE), read(ARCH_FILE) !== undefined))
-    }
-    findings.push(...policy.findings)
-    if (review && changed)
-      findings.push(...review.findings, ...scopeFindings(changed, config, values.scope))
-    const languages = languageCoverage(graph.files, true)
-    const checks = staticChecks(config, findings, initialized, languages, !!review)
-    checks.unshift(policy.check)
-    const external = await runIntegrations(
-      root,
-      config,
-      command === 'check' && !!values['allow-exec'] && !policy.findings.length,
-    )
-    checks.push(...external.checks)
-    findings.push(...external.findings)
-    const report = makeReport(
-      config,
-      checks,
-      findings,
-      graph.files.length,
-      review
-        ? { mode: review.mode, changes: review.changes, affected: [...affected].sort() }
-        : undefined,
-      languages,
-    )
+    const report = await evaluate(root, snapshot, map, {
+      full: trusted !== undefined,
+      scope: values.scope,
+      execute: command === 'check' && !!values['allow-exec'],
+    })
     return output(
       json,
       report,
@@ -207,6 +226,8 @@ export async function run(args: string[], cwd: string) {
       report.exitCode,
     )
   } catch (error) {
+    // Agent hooks must always receive valid JSON, even outside a Git worktree.
+    if (hook) return { text: '{}', code: 0 }
     const code = error instanceof ConfigError || error instanceof UsageError ? 2 : 3
     const message =
       error instanceof Error && !('code' in error)

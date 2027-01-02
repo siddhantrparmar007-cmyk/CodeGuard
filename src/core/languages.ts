@@ -6,6 +6,7 @@ const parsed = {
   Python: ['py', 'pyi', 'pyw'],
   Go: ['go'],
   Java: ['java'],
+  'C#': ['cs', 'csx'],
   Ruby: ['rb'],
   Rust: ['rs'],
   PHP: ['php', 'phtml'],
@@ -15,7 +16,6 @@ const parsed = {
   Bash: ['sh', 'bash'],
 }
 const mapped = {
-  'C#': ['cs', 'csx'],
   Kotlin: ['kt', 'kts'],
   Swift: ['swift'],
   Dart: ['dart'],
