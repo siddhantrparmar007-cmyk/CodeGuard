@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 · package renamed to `codeguard-sid`
+
+- **Package renamed to `codeguard-sid`.** The executable stays `codeguard`, and `codeguard-sid` is an alias. The short-lived `codeguard-agent` name from 0.4.0 is removed. `codeguard-dev@0.3.1` stays available.
+- **Focused brag film and copy.** The brag video now follows one flow: a new chat writes a second pricing function, CodeGuard finds the drift, the fix reuses `quote(prices, true)`, and one command briefs the next chat. It uses real CLI output. The README, site and launch copy lead with the same story.
+- Existing configuration and `schemaVersion: 1` reports remain valid.
+
 ## 0.4.0 · automatic mode, Node 20 and a clean package name
 
 - **Package renamed to `codeguard-agent`.** The executable remains `codeguard`. Existing `codeguard-dev@0.3.1` installs stay available; `codeguard-ai`, `codeguard-cli` and the `@codeguard` scope were not available to this account.

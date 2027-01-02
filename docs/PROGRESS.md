@@ -2,6 +2,15 @@
 
 ## Current work
 
+CodeGuard 0.4.1 renames the npm package to `codeguard-sid` and rebuilds the launch content around one focused checkout flow.
+
+- **Package `codeguard-sid`.** The executable stays `codeguard`, and `codeguard-sid` is an alias so `npx codeguard-sid` resolves the matching binary. npm has no rename operation, so 0.4.1 ships as a new package. Version 0.4.0 was published briefly as `codeguard-agent`; the old name is deprecated and unpublished (see release verification below).
+- **Focused brag film.** The 25.2-second, 1920×1080, silent, captioned film follows one flow with real CLI output on screen: a new chat writes a second pricing function and a database import; `npx codeguard-sid check --require-config` reports 2 errors and 1 warning with exact lines; `quote(prices, true)` clears the scan to 0 errors and 0 warnings; `npx codeguard-sid enable` starts the local monitor and hooks; the SessionStart briefing on the next chat shows the pricing decision and exact locations.
+- **Copy and GIF.** README, site hero, launch copy and CHANGELOG lead with the problem and the same one flow. The GIF end card and footer use `codeguard-sid` and were regenerated from the same deterministic frames.
+- **Research.** The content rules came from launch videos and README demos of successful developer tools (tldraw, Linear, Cursor, Resend, Supabase, Bun, Astro, Bruno, PostHog, Appwrite): one takeaway, proof in the first seconds, one input → action → result flow, real product UI as the main subject, muted-first captions, and one short CTA at the end.
+
+## Previous release: 0.4.0
+
 CodeGuard 0.4.0 is released: committed as `cb22daa`, pushed to `main`, tagged `v0.4.0` and published to npm as `codeguard-agent@0.4.0` (latest). `pnpm verify` passes formatting, ESLint with zero warnings, typechecking, 127 tests in 16 files, build and the repository's own configured check.
 
 The 0.4.0 release focuses on **install once, keep coding**:

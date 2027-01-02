@@ -2,29 +2,29 @@
 
 [![CodeGuard CI](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/siddhantrparmar007-cmyk/CodeGuard/actions/workflows/ci.yml)
 
-**[New chat. Same rules.](https://siddhantrparmar007-cmyk.github.io/CodeGuard/)** CodeGuard is a local-first companion for AI coding agents. Install it once. It briefs new sessions on your architecture, watches the repo for changes, and flags duplicate logic, forbidden imports and risky rewrites before they spread. No API key required.
+**[New chat. Same rules.](https://siddhantrparmar007-cmyk.github.io/CodeGuard/)** Your coding agent forgets your architecture in every new chat. CodeGuard is a local-first companion that remembers it for you. Install it once: it briefs new sessions on your architecture, watches the repo for changes, and flags duplicate logic, forbidden imports and risky rewrites before they spread. No API key required.
 
 ![POV: a new chat forgets the pricing rule, copies the function and imports the database. CodeGuard flags both findings, the developer reuses quote(prices, true), and the scan clears.](assets/checkout.gif)
 
-[Watch the 27-second brag film](https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/codeguard-brag.mp4) · [Try it](#try-it-in-a-git-project) · [What runs automatically](#what-enable-sets-up) · [Checkout example](examples/checkout) · [Agent compatibility](docs/AGENT_COMPATIBILITY.md) · [What it can miss](docs/LIMITATIONS.md)
+[Watch the 25-second brag film](https://siddhantrparmar007-cmyk.github.io/CodeGuard/assets/codeguard-brag.mp4) · [Try it](#try-it-in-a-git-project) · [What runs automatically](#what-enable-sets-up) · [Checkout example](examples/checkout) · [Agent compatibility](docs/AGENT_COMPATIBILITY.md) · [What it can miss](docs/LIMITATIONS.md)
 
 ## Try it in a Git project
 
 Run a read-only scan from a trusted Git project. No configuration or build step required.
 
 ```sh
-npx codeguard-agent check
+npx codeguard-sid check
 ```
 
 Turn on automatic mode with one command:
 
 ```sh
-npx codeguard-agent enable
+npx codeguard-sid enable
 ```
 
-`enable` creates the project map, guide and agent files, starts a local background monitor and configures hooks for the agents it finds. Preview every write first with `npx codeguard-agent enable --dry-run`. Check what is active with `npx codeguard-agent status` or `npx codeguard-agent doctor`, and stop everything CodeGuard started with `npx codeguard-agent disable`.
+`enable` creates the project map, guide and agent files, starts a local background monitor and configures hooks for the agents it finds. Preview every write first with `npx codeguard-sid enable --dry-run`. Check what is active with `npx codeguard-sid status` or `npx codeguard-sid doctor`, and stop everything CodeGuard started with `npx codeguard-sid disable`.
 
-The [npm package](https://www.npmjs.com/package/codeguard-agent) requires Git and **Node.js 20.0.0 or later**. Node 20 is end-of-life upstream, so use a maintained Node release for new projects. The installed executable is `codeguard`; with npx, use `npx codeguard-agent`. Earlier releases used the package name `codeguard-dev`; those installs keep working, and new releases ship as `codeguard-agent`.
+The [npm package](https://www.npmjs.com/package/codeguard-sid) requires Git and **Node.js 20.0.0 or later**. Node 20 is end-of-life upstream, so use a maintained Node release for new projects. The installed executables are `codeguard` and `codeguard-sid`; with npx, use `npx codeguard-sid`. Earlier releases used the package names `codeguard-dev` and `codeguard-agent`; new releases ship as `codeguard-sid`.
 
 <details>
 <summary>Build the local package from this source tree</summary>
@@ -58,14 +58,14 @@ Still manual: approving architecture decisions, refreshing the map with `codegua
 Useful controls:
 
 ```sh
-npx codeguard-agent enable --dry-run                     # preview setup
-npx codeguard-agent enable --agents codex,claude         # choose clients; detected clients are included
-npx codeguard-agent enable --monitor-only                # no agent hooks
-npx codeguard-agent enable --pre-commit                  # also review staged edits on local commit
-npx codeguard-agent enable --scope "src/checkout/**"     # focus automatic review scope
-npx codeguard-agent status                               # monitor state, hooks, last automatic scan
-npx codeguard-agent doctor                               # check for problems; exit 1 when attention is needed
-npx codeguard-agent disable                              # stop monitor and remove hooks CodeGuard owns
+npx codeguard-sid enable --dry-run                     # preview setup
+npx codeguard-sid enable --agents codex,claude         # choose clients; detected clients are included
+npx codeguard-sid enable --monitor-only                # no agent hooks
+npx codeguard-sid enable --pre-commit                  # also review staged edits on local commit
+npx codeguard-sid enable --scope "src/checkout/**"     # focus automatic review scope
+npx codeguard-sid status                               # monitor state, hooks, last automatic scan
+npx codeguard-sid doctor                               # check for problems; exit 1 when attention is needed
+npx codeguard-sid disable                              # stop monitor and remove hooks CodeGuard owns
 ```
 
 `enable` is safe to repeat and preserves existing instructions and settings. See [automation details](docs/AUTOMATION.md) and the [agent compatibility matrix](docs/AGENT_COMPATIBILITY.md) for the exact events each client supports.
@@ -76,18 +76,18 @@ If hooks are configured, a fresh session receives the briefing without a manual 
 
 ```text
 Use CodeGuard in this Git project. If it hasn't been set up yet, run
-  npx codeguard-agent enable --agents codex,claude,gemini,cursor,copilot
+  npx codeguard-sid enable --agents codex,claude,gemini,cursor,copilot
 
 Before editing, run
-  npx codeguard-agent context --changes
+  npx codeguard-sid context --changes
 
 Read the relevant decisions and contracts. Find the existing implementation
 and reuse it where possible. Keep the change focused. Ask before changing
 architecture rules or public interfaces.
 
 After editing, run the relevant tests and both checks
-  npx codeguard-agent check
-  npx codeguard-agent review
+  npx codeguard-sid check
+  npx codeguard-sid review
 
 Tell me what changed, which tests passed, what you skipped and which
 warnings need my attention.

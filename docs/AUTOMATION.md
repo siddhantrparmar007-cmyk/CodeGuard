@@ -9,15 +9,15 @@ CodeGuard keeps its automation state outside the repository, under `~/.codeguard
 Run this from a trusted Git worktree with Node.js 20 or later:
 
 ```sh
-npx codeguard-agent enable --dry-run       # preview every write and hook
-npx codeguard-agent enable                 # detected agents, or the configured default
-npx codeguard-agent enable --agents codex,claude
-npx codeguard-agent status
-npx codeguard-agent doctor
-npx codeguard-agent disable
+npx codeguard-sid enable --dry-run       # preview every write and hook
+npx codeguard-sid enable                 # detected agents, or the configured default
+npx codeguard-sid enable --agents codex,claude
+npx codeguard-sid status
+npx codeguard-sid doctor
+npx codeguard-sid disable
 ```
 
-The examples use `codeguard` when CodeGuard is installed on your PATH. For a one-off run, substitute `npx codeguard-agent` for `codeguard`. The new package name is `codeguard-agent`; 0.3.1 and older releases used `codeguard-dev`.
+The examples use `codeguard` when CodeGuard is installed on your PATH. For a one-off run, substitute `npx codeguard-sid` for `codeguard`. The new package name is `codeguard-sid`; 0.4.0 was published briefly as `codeguard-agent`, and 0.3.1 and older releases used `codeguard-dev`.
 
 What `enable` does:
 

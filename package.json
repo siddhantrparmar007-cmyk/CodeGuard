@@ -1,6 +1,6 @@
 {
-  "name": "codeguard-agent",
-  "version": "0.4.0",
+  "name": "codeguard-sid",
+  "version": "0.4.1",
   "description": "Keep AI coding agents aligned across sessions with local architecture checks, duplicate detection and Git review for risky rewrites.",
   "license": "MIT",
   "homepage": "https://siddhantrparmar007-cmyk.github.io/CodeGuard/",
@@ -23,7 +23,8 @@
   },
   "type": "module",
   "bin": {
-    "codeguard": "dist/cli.js"
+    "codeguard": "dist/cli.js",
+    "codeguard-sid": "dist/cli.js"
   },
   "files": [
     "dist",

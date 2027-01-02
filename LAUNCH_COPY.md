@@ -21,7 +21,7 @@ I built CodeGuard to catch this kind of drift while the change is still small.
 ```text
 In the demo, the agent copied the discount calculation into the checkout screen and imported prices directly from the database module.
 
-npx codeguard-agent check
+npx codeguard-sid check
 
 Five TypeScript files. No policy file. Two things to review.
 ```
@@ -43,8 +43,8 @@ What about the next chat?
 
 CodeGuard enable keeps the architecture memory alive: it briefs a fresh session, watches the worktree and checks edits with local hooks.
 
-npx codeguard-agent enable
-npx codeguard-agent status
+npx codeguard-sid enable
+npx codeguard-sid status
 ```
 
 ### 5
@@ -52,8 +52,8 @@ npx codeguard-agent status
 ```text
 Try a read-only scan or turn on automatic mode in a Git project you trust.
 
-npx codeguard-agent check
-npx codeguard-agent enable
+npx codeguard-sid check
+npx codeguard-sid enable
 
 Local-first, no API key, Node.js 20+. The first scan gives you leads. You decide which boundaries to enforce in CI.
 
@@ -62,25 +62,24 @@ https://github.com/siddhantrparmar007-cmyk/CodeGuard
 
 ## Brag video
 
-The [27-second brag film](assets/codeguard-brag.mp4) has a [matching poster](assets/brag.jpg). It is 1920×1080, captioned, and has no voiceover or music track. It starts with the shared problem, then shows the fix:
+The [25-second brag film](assets/codeguard-brag.mp4) has a [matching poster](assets/brag.jpg). It is 1920×1080, captioned, and has no voiceover or music. It follows one checkout flow with the real CLI on screen:
 
-1. **POV: new chat.** Your agent forgot everything. It says “new session, who dis? say less.” and writes a fresh pricing function.
-2. **“Bro really cooked a second copy.”** It is giving architecture drift: duplicate logic plus a UI import straight from the database.
-3. **“CodeGuard remembers.”** Review finds both with file and line evidence and suggests `quote(prices, true)`.
-4. **“One command. It’s lowkey automatic.”** `npx codeguard-agent enable` starts the local monitor and configures hooks where supported.
-5. **“No API key. No cloud. No cap.”** Node 20+, local-first, install once, keep coding. End card: **New chat. Same rules.**
+1. **New chat.** The agent writes a second pricing function in `src/ui/total.ts` and imports the database.
+2. **One local check.** `npx codeguard-sid check --require-config` reports 2 errors and 1 warning with exact files and lines, including `src/ui/total.ts:4 duplication.function` matching `src/orders/quote.ts:3`.
+3. **The fix.** Reusing `quote(prices, true)` clears the scan to 0 errors and 0 warnings.
+4. **One command.** `npx codeguard-sid enable` starts the local monitor and configures agent hooks.
+5. **The next chat.** The SessionStart briefing carries the pricing decision and the exact location of `quote`. End card: **New chat. Same rules.** `npx codeguard-sid enable`.
 
 Suggested caption for a separate video post:
 
 ```text
-your agent in a new chat: "new session, who dis?" 💀
-writes a second pricing function and raw-dogs a database import into the UI
+your agent in a new chat forgets the pricing rule and writes a second copy 💀
 
-CodeGuard caught both in one local scan, pointed to orders/quote.ts:3, and stayed quiet after the fix.
+one local check caught 3 problems, pointed to orders/quote.ts:3, and went quiet after the fix.
 
-enable once. new chat, same rules.
+then one command made the next chat remember.
 
-npx codeguard-agent enable
+npx codeguard-sid enable
 
 local-first · no API key · Node 20+
 https://github.com/siddhantrparmar007-cmyk/CodeGuard
@@ -154,17 +153,17 @@ What would you look for in a diff to catch that kind of mistake when the first e
 
 **Trust boundary.** What if the same patch deletes the rule? In CI, a trusted copy of the CLI can run `codeguard review --trusted-base <sha>` with an independently approved commit. The check reports `policy.changed` and still applies the previous rules. That depends on protecting both the workflow and the choice of SHA.
 
-**Trying it and testing limits.** A first scan takes `npx codeguard-agent check` in a trusted Git project; `npx codeguard-agent enable` turns on the local monitor and agent hooks. Static analysis can miss runtime imports, and two matching functions can have good reasons to evolve separately. I'd be interested in how teams review a deliberate change to a protected interface while keeping the old rule in force for everyone else.
+**Trying it and testing limits.** A first scan takes `npx codeguard-sid check` in a trusted Git project; `npx codeguard-sid enable` turns on the local monitor and agent hooks. Static analysis can miss runtime imports, and two matching functions can have good reasons to evolve separately. I'd be interested in how teams review a deliberate change to a protected interface while keeping the old rule in force for everyone else.
 
 ## Posting notes
 
 These notes stay out of the posts. Recheck the live rules before publishing.
 
-The [27-second brag film](assets/codeguard-brag.mp4) has a [matching poster](assets/brag.jpg) and the [14-second GIF](assets/checkout.gif) covers the checkout flow. The [36-second launch film](assets/codeguard-launch.mp4) and its [poster](assets/launch.jpg) remain available. For a separate demo post, use this short caption.
+The [25-second brag film](assets/codeguard-brag.mp4) has a [matching poster](assets/brag.jpg) and the [14-second GIF](assets/checkout.gif) covers the checkout flow. The [36-second launch film](assets/codeguard-launch.mp4) and its [poster](assets/launch.jpg) remain available. For a separate demo post, use this short caption.
 
 > An AI chat ends. The discount it wrote in two places sticks around.
 >
-> Here's a five-file checkout, two warnings and the edit that cleared them. Install once with `npx codeguard-agent enable`, or try a read-only scan with `npx codeguard-agent check`.
+> Here's a five-file checkout, two warnings and the edit that cleared them. Install once with `npx codeguard-sid enable`, or try a read-only scan with `npx codeguard-sid check`.
 >
 > https://siddhantrparmar007-cmyk.github.io/CodeGuard/
 

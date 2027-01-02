@@ -9,7 +9,7 @@ These are single-run observations from the reproducible benchmark in [`scripts/b
 - Node.js: v24.18.0, Git 2.56.0.windows.2
 - CPU: AMD Ryzen 7 7445HS w/ Radeon 740M Graphics
 - Memory reported by the OS: 15 GiB
-- CLI: CodeGuard 0.4.0 (`codeguard-agent`), built with `pnpm build`
+- CLI: CodeGuard 0.4.0 runtime code (later published as `codeguard-sid` 0.4.1), built with `pnpm build`
 
 Reproduce from the repository root:
 
