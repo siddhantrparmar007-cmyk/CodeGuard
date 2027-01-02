@@ -2,7 +2,7 @@
 
 ## Current work
 
-CodeGuard 0.4.0 is implemented and verified locally on Windows. It is not committed, pushed or published. `pnpm verify` passes formatting, ESLint with zero warnings, typechecking, 127 tests in 16 files, build and the repository's own configured check.
+CodeGuard 0.4.0 is released: committed as `cb22daa`, pushed to `main`, tagged `v0.4.0` and published to npm as `codeguard-agent@0.4.0` (latest). `pnpm verify` passes formatting, ESLint with zero warnings, typechecking, 127 tests in 16 files, build and the repository's own configured check.
 
 The 0.4.0 release focuses on **install once, keep coding**:
 
@@ -18,19 +18,20 @@ The 0.4.0 release focuses on **install once, keep coding**:
 Windows 11, Node 24.18.0, Git 2.56.0.windows.2, pnpm 11.25.0.
 
 - `pnpm verify` passed: Prettier check, ESLint, `tsc --noEmit`, 127 tests across 16 files, build and `codeguard check --require-config`. The configured scan covers the repository's source and test files. The generated map was refreshed with explicit review after source changes.
-- The packed `codeguard-agent@0.4.0` tarball was installed outside the repository and exercised under **Node 20.0.0, 20.19.6, 22.0.0 and 24.18.0** on Windows: version, `context --changes`, `enable --agents claude`, `hook --agents claude` with a SessionStart payload (returned `quote.ts:3` and the pricing decision), `doctor`, and `disable` (worker stopped and owned `.claude/settings.local.json` removed). These cover one OS and one package layout; the Linux/macOS CI matrix runs after push.
+- The packed `codeguard-agent@0.4.0` tarball was installed outside the repository and exercised under **Node 20.0.0, 20.19.6, 22.0.0 and 24.18.0** on Windows: version, `context --changes`, `enable --agents claude`, `hook --agents claude` with a SessionStart payload (returned `quote.ts:3` and the pricing decision), `doctor`, and `disable` (worker stopped and owned `.claude/settings.local.json` removed). These cover one OS and one package layout. For commit `cb22daa`, the `verify` job passed on Ubuntu (Node `^22.20.0`), macOS (`26.x`) and Windows (`^24.8.0`), and the `runtime` job packed and exercised the CLI on Ubuntu with Node 20.0.0, 22.0.0 and 24.0.0.
 - The monitor integration test runs the real worker in a disposable Git project: preview writes nothing, repeated enable keeps one pid, external edits trigger duplicate and forbidden-import findings, session hook returns the pricing decision, repeated hook output is suppressed, the repair clears warnings, renames and deletes are observed, ignored files do not change source counts, tracked policy is unchanged, and a damaged `activation.json` is reported by `status` while `disable` still removes owned hooks. The product hook sequence was not exercised with a live model session.
 - Benchmark: `node scripts/benchmark.mjs 5 250 1000 3000` and `--automation` were run on this machine; 3,000 synthetic sources took 4.5 s for `check` with 276 MiB peak RSS, and the monitor detected an edit in 1.6–3.2 s across sizes. A same-machine comparison with 0.3.1 showed +7 to +10 % wall time at 5 files and −2 to −14 % at 1,000 files in single runs; not a controlled speedup claim. Full tables: [PERFORMANCE.md](PERFORMANCE.md).
 - Duplicate corpus: 14 synthetic labeled pairs, 6 true positives, 1 known miss (helper alias rename) and 1 known false alarm (identical rule bodies owned by unrelated teams). No thresholds were changed. See [EVALUATION.md](EVALUATION.md).
 - Media: the GIF was generated from deterministic browser frames and checked at four key frames; the brag video was rendered and inspected at representative times, then exported. Both were added to the site workflow.
 - Site: previewed in the local browser from a folder assembled like the Pages workflow, at 1440×900 and 390×844. Every referenced media file returned 200, the brag dialog opened and loaded the 27.4 s, 1920×1080 video without errors, and the 390 px width had no horizontal overflow. The GIF frame motion was not watched during this preview.
+- Release: `npm publish` completed after browser two-factor approval. `npm view codeguard-agent` reports `0.4.0` as `latest` with `engines.node >=20.0.0`, `npx --yes codeguard-agent@0.4.0 --version` returned `0.4.0`, the `CodeGuard CI` and `Publish the CodeGuard site` runs for `cb22daa` passed, and the live site served the new page title and `codeguard-brag.mp4`, `checkout.gif` and `brag.jpg`.
 
 ### Not done in this session
 
-- Nothing was committed, pushed or published. Publishing `codeguard-agent@0.4.0` requires explicit authorization. After publishing, the README/site npm links will resolve; before that, `npx codeguard-agent` will not find the package.
+- No GitHub Release object was created for `v0.4.0`; the tag exists on the remote.
 - Live agent sessions with real Codex, Claude Code, Gemini CLI, Cursor and Copilot clients were not run. Earlier parser-level checks (Codex CLI 0.166.0 hook listing and Claude Code 2.1.358 plugin manifest) are recorded in [AGENT_COMPATIBILITY.md](AGENT_COMPATIBILITY.md) and were not repeated here. Gemini, Cursor and Copilot have fixture and documentation coverage only.
 - The new GIF and brag video use the current Windows browser fonts. No audio track was generated; the sound service returned the same unavailable message on a later retry.
-- On macOS and Linux, the updated workflow and packaged CLI are covered by the CI matrix only after these changes are pushed. Live Gitleaks, live npm audit registry responses and the beta study remain pending.
+- Live Gitleaks, live npm audit registry responses and the beta study remain pending.
 
 ## Completed phases
 
@@ -84,4 +85,4 @@ The initial worktree review exited 1 under the warning threshold. Its three warn
 
 Read [architecture](ARCHITECTURE.md), [automation](AUTOMATION.md), [ADR 4](decisions/0004-policy-comparison.md) and [ADR 5](decisions/0005-automatic-mode.md). Check Git status, rebuild, run `pnpm codeguard context --changes` and verify with `pnpm verify`.
 
-Before release: get explicit authorization to commit, push and publish. Publish `codeguard-agent@0.4.0` from a clean tree, verify the npm page and `npx codeguard-agent --version`, confirm the Pages workflow published the new media, and run the CI matrix for Node 20/22/24 on Linux. Then test live sessions with each supported client using `enable --dry-run`, trust prompts, a session-start briefing, an edit finding, a repair and `disable`. Do not strengthen marketing claims beyond what those checks show.
+Release steps are complete for 0.4.0: commit `cb22daa`, tag `v0.4.0`, npm `codeguard-agent@0.4.0` and the Pages deployment. Next: test live sessions with each supported client using `enable --dry-run`, trust prompts, a session-start briefing, an edit finding, a repair and `disable`. Optionally create a GitHub Release for `v0.4.0`. Do not strengthen marketing claims beyond what those checks show.
